@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { env } from "@/lib/env";
+import { webResearchError } from "@/server/ai/web-research";
 import { requireUser } from "@/server/auth";
 import { audit } from "@/server/audit";
 import {
@@ -17,13 +17,7 @@ export type ScoutActionResult<T extends object = object> =
   | ({ ok: true } & T)
   | { ok: false; error: string };
 
-function aiError(e: unknown): string {
-  const msg = e instanceof Error ? e.message : String(e);
-  if (/api key/i.test(msg)) return "OpenAI isn't configured — add OPENAI_API_KEY.";
-  if (/rate limit|429/i.test(msg)) return "OpenAI rate limit hit — try again in a minute.";
-  if (/web_search|tool/i.test(msg)) return `This model can't use web search (${env.OPENAI_MODEL_PRIMARY}). Set OPENAI_MODEL_PRIMARY to gpt-4o or gpt-4.1.`;
-  return `Search failed: ${msg.slice(0, 160)}`;
-}
+const aiError = (e: unknown) => webResearchError(e);
 
 export async function findInstagramAccounts(
   query: string,

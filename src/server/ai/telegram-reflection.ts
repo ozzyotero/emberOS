@@ -285,9 +285,6 @@ export async function generateReflection(
   const client = openai();
   const response = await client.chat.completions.create({
     model: MODELS.primary(),
-    temperature: 0.85,
-    presence_penalty: 0.5,
-    frequency_penalty: 0.3,
     messages: [
       { role: "system", content: brandVoiceSystemPrompt() },
       { role: "user", content: userPrompt },

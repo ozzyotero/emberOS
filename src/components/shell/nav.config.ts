@@ -183,7 +183,7 @@ export const navigation: NavSection[] = [
         label: "WordPress",
         href: "/wordpress",
         icon: Globe,
-        description: "Blog + SEO publishing",
+        description: "Blog posts + status",
       },
     ],
   },

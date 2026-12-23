@@ -67,7 +67,6 @@ export async function POST(req: NextRequest) {
   const stream = await client.chat.completions.create({
     model,
     messages,
-    temperature: 0.85,
     stream: true,
     stream_options: { include_usage: true },
   });

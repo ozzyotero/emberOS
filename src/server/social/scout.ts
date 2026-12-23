@@ -1,24 +1,35 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import { openai, MODELS } from "@/lib/openai";
+import { webResearchJson, type JsonSchema } from "@/server/ai/web-research";
+import { ICP_CRITERIA } from "@/lib/icp";
 import { cleanInstagramHandle } from "./instagram";
 import {
   normalizeCandidates,
   normalizeHashtagBrief,
   parseFollowers,
-  parseModelJson,
   type HashtagBrief,
   type ScoutCandidate,
 } from "./scout-parse";
 
 /**
- * AI scouting without the Meta API: OpenAI's web search finds public
- * Instagram accounts and hashtag activity. Results are a search engine's
- * view — good for established accounts, weak for brand-new ones — so
- * everything is labelled approximate and verified by a human before use.
+ * AI scouting without the Meta API: an OpenAI reasoning model with live web
+ * search finds public Instagram accounts and hashtag activity. Results are a
+ * search engine's view — good for established accounts, weak for brand-new
+ * ones — so everything is labelled approximate and verified by a human
+ * before use.
  */
 
 const BRAND_CONTEXT = `Heaven's Leaf is a premium boutique cigar brand (Nicaraguan blends, faith, brotherhood, slow living). It sells wholesale to cigar lounges, tobacconists and private clubs, and seeds cigars to lifestyle influencers who post about cigars, whiskey, golf, watches, and men's brotherhood.`;
+
+/**
+ * The team's Ideal Customer Profile (src/lib/icp.ts), phrased for the
+ * researcher so business results are chosen and ranked by the same
+ * criteria the sales team scores prospects on.
+ */
+const ICP_NOTE = `Ideal retail account (the team's ICP — weight out of 100 in brackets): ${[...ICP_CRITERIA]
+  .sort((a, b) => b.weight - a.weight)
+  .map((c) => `${c.label} [${c.weight}]`)
+  .join("; ")}.`;
 
 async function brandVoiceNote(): Promise<string> {
   try {
@@ -32,29 +43,6 @@ async function brandVoiceNote(): Promise<string> {
   } catch {
     return "";
   }
-}
-
-type JsonSchema = Record<string, unknown>;
-
-/** One web-search-enabled call that must answer in the given JSON schema. */
-async function webSearchJson(
-  system: string,
-  user: string,
-  schema: JsonSchema,
-  name: string,
-  contextSize: "low" | "medium" = "medium",
-): Promise<{ raw: unknown; model: string }> {
-  const model = MODELS.primary();
-  const r = await openai().responses.create({
-    model,
-    tools: [{ type: "web_search_preview", search_context_size: contextSize }],
-    text: { format: { type: "json_schema", name, schema, strict: true } },
-    input: [
-      { role: "system", content: system },
-      { role: "user", content: user },
-    ],
-  });
-  return { raw: parseModelJson(r.output_text ?? ""), model };
 }
 
 const nullableString = { type: ["string", "null"] };
@@ -134,13 +122,15 @@ const BRIEF_SCHEMA: JsonSchema = {
  */
 async function lookupInstagramFor(c: ScoutCandidate): Promise<{ handle: string | null; followers: number | null }> {
   try {
-    const { raw } = await webSearchJson(
-      `Find the official Instagram profile for the given business using web search (try: site:instagram.com "<name>", then "<name> <city> instagram"). Return the instagram.com/<handle> URL only when a result clearly shows it belongs to this exact business; otherwise null. Fill followers only if a result snippet shows a count such as "12.4K followers".`,
-      [c.name, c.location, c.website].filter(Boolean).join(" — "),
-      IG_LOOKUP_SCHEMA,
-      "ig_lookup",
-      "low",
-    );
+    const { raw } = await webResearchJson({
+      system: `Find the official Instagram profile for the given business using web search (try: site:instagram.com "<name>", then "<name> <city> instagram", and the business's own website footer). Return the instagram.com/<handle> URL only when a result clearly shows it belongs to this exact business; otherwise null. Fill followers only if a result snippet shows a count such as "12.4K followers".`,
+      user: [c.name, c.location, c.website].filter(Boolean).join(" — "),
+      schema: IG_LOOKUP_SCHEMA,
+      name: "ig_lookup",
+      tier: "lookup",
+      effort: "low",
+      contextSize: "low",
+    });
     const o = (raw ?? {}) as { instagramUrl?: unknown; followers?: unknown; confidence?: unknown };
     if (o.confidence === "low") return { handle: null, followers: null };
     const handle = cleanInstagramHandle(typeof o.instagramUrl === "string" ? o.instagramUrl : null);
@@ -158,13 +148,15 @@ const MAX_LOOKUPS = 8;
 
 export async function searchInstagramAccounts(query: string, limit = 12): Promise<ScoutResult[]> {
   const voice = await brandVoiceNote();
-  const { raw } = await webSearchJson(
-    `You are a social scouting researcher for a cigar brand. ${BRAND_CONTEXT} ${voice}
-Use web search to find REAL, currently active public Instagram accounts (creators) or businesses matching the user's request. For creators, search with "site:instagram.com" plus the topic so results show instagram.com/<handle> URLs and follower counts. For businesses (lounges, shops), listings are fine even without an Instagram URL — leave instagramUrl null rather than guessing; include the website. Never invent handles. Up to ${limit} results, best fit first. summary = one sentence on what they post / what the business is and why it fits the brand.`,
-    query,
-    ACCOUNTS_SCHEMA,
-    "scout_accounts",
-  );
+  const { raw } = await webResearchJson({
+    system: `You are a social scouting researcher for a cigar brand. ${BRAND_CONTEXT} ${voice}
+Use web search to find REAL, currently active public Instagram accounts (creators) or businesses matching the user's request. Run several searches from different angles before answering. For creators, search with "site:instagram.com" plus the topic so results show instagram.com/<handle> URLs and follower counts. For businesses (lounges, shops), give the street address in location, include the website, and leave instagramUrl null rather than guessing. Never invent handles, follower counts or addresses — every account must come from a search result. ${ICP_NOTE} When the request is for businesses, look for evidence of these criteria (premium/boutique selection, a lounge, events or cigar nights, an active Instagram, the kind of crowd) and rank the strongest ICP fits first; skip vape/smoke shops and hookah-only bars that clearly miss it. For creators, prefer accounts whose audience matches that same customer. Up to ${limit} results, best fit first. summary = one or two sentences on what they post / what the business is, naming the specific ICP signals you found (e.g. "members lounge, weekly cigar nights, carries boutique Nicaraguan lines"). Plain text only, no markdown links.`,
+    user: query,
+    schema: ACCOUNTS_SCHEMA,
+    name: "scout_accounts",
+    tier: "scout",
+    effort: "medium",
+  });
   let candidates = normalizeCandidates(raw).slice(0, limit);
   if (candidates.length === 0) return [];
 
@@ -232,14 +224,17 @@ export async function generateHashtagBrief(day = utcDay(), force = false): Promi
   }
   const voice = await brandVoiceNote();
   const dateLabel = day.toISOString().slice(0, 10);
-  const { raw, model } = await webSearchJson(
-    `You are the daily social strategist for a cigar brand. ${BRAND_CONTEXT} ${voice}
+  const { raw, model } = await webResearchJson({
+    system: `You are the daily social strategist for a cigar brand. ${BRAND_CONTEXT} ${voice}
 Today is ${dateLabel}. Use web search to check what is currently active in the cigar / whiskey / men's lifestyle corner of Instagram: trending hashtags, events this week (cigar festivals, releases, holidays like Father's Day or National Cigar Day), and industry press. Recommend hashtags Heaven's Leaf should POST with (reach + fit) and hashtags to MONITOR for finding lounges, shops and influencers to reach out to.
 summary = 2–3 sentences on what's happening this week and the angle to take. Give 10–12 hashtags (mix of high-volume and niche; tag without the #) and 3–5 accountsToWatch (Instagram handles without @).`,
-    `Give me today's hashtag brief for ${dateLabel}.`,
-    BRIEF_SCHEMA,
-    "hashtag_brief",
-  );
+    user: `Give me today's hashtag brief for ${dateLabel}.`,
+    schema: BRIEF_SCHEMA,
+    name: "hashtag_brief",
+    tier: "scout",
+    // Runs inside the 60s daily cron — low effort keeps it to ~10–15s.
+    effort: "low",
+  });
   const brief = normalizeHashtagBrief(raw);
   if (!brief) return null;
   const row = await prisma.socialHashtagBrief.upsert({

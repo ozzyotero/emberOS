@@ -16,7 +16,7 @@ A cinematic AI-powered media operating system for **Heaven's Leaf** — a premiu
 | **Repurpose Engine** | One source → IG, FB, Telegram, X, YouTube, SEO article, email, hashtags, pull quotes, reel hooks. |
 | **Telegram Command** | Brotherhood Bot with daily reflections, cigar check-ins, scripture prompts, FAQ, welcome flow. |
 | **Publishing** | Instagram / Facebook / YouTube / X with Meta-tobacco-policy guardrails baked in. |
-| **WordPress** | REST-API publishing, featured-image upload, Yoast SEO meta. |
+| **WordPress** | Read-only: post list, status counts, calendar + analytics feed. |
 | **WooCommerce** | Product + order sync for the merch side. |
 | **SEO Command** | Cluster tracking, content-gap ideas, ranking deltas. |
 | **Analytics** | Platform comparison, theme resonance, engagement trends. |
@@ -35,8 +35,8 @@ A cinematic AI-powered media operating system for **Heaven's Leaf** — a premiu
 - **Database**: Supabase Postgres + Prisma ORM (17 models, pgvector-ready)
 - **Auth**: Supabase Auth (magic link)
 - **Storage**: Supabase Storage
-- **AI**: OpenAI (GPT-4o primary, GPT-4o-mini fast, text-embedding-3-large)
-- **Scheduling**: Vercel Cron (daily reflection) + WordPress native scheduler
+- **AI**: OpenAI (GPT-4o primary, GPT-4o-mini fast, text-embedding-3-large; scouting + business lookups use gpt-6.2-sol / gpt-6.1-terra with live web search)
+- **Scheduling**: Vercel Cron (daily reflection + daily jobs)
 - **Rate limit**: Upstash Redis + `@upstash/ratelimit`
 - **Analytics**: PostHog
 - **Hosting**: Vercel

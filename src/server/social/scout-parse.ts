@@ -45,8 +45,23 @@ export function parseModelJson(text: string): unknown {
   }
 }
 
+/**
+ * Web-search models append source markers to text — "~64K ([site.com](https://…))"
+ * — and tag URLs with ?utm_source=openai. Strip both so fields store clean values.
+ */
+export function stripCitations(text: string): string {
+  return text
+    .replace(/\s*\(\[[^\]]*\]\([^)]*\)\)/g, "")
+    .replace(/\[([^\]]+)\]\((?:https?:\/\/)[^)]*\)/g, "$1")
+    .replace(/([?&])utm_source=openai(&?)/g, (_m, pre: string, post: string) => (post ? pre : ""))
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 function str(v: unknown): string | null {
-  return typeof v === "string" && v.trim() ? v.trim() : null;
+  if (typeof v !== "string") return null;
+  const s = stripCitations(v);
+  return s ? s : null;
 }
 
 /** "12.4K" / "1.2M" / "12,400" / 12400 → integer, else null. */

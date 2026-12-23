@@ -1,16 +1,17 @@
 import "server-only";
 import { z } from "zod";
-import { openai } from "@/lib/openai";
+import { openai, MODELS } from "@/lib/openai";
+import { webResearchJson, webResearchError, type JsonSchema } from "@/server/ai/web-research";
+import { stripCitations } from "@/server/social/scout-parse";
 import type { Prospect } from "@prisma/client";
 
 /**
  * Prospect intelligence via OpenAI.
  *
  * Two operations:
- *  - enrich: discover public links / contact info the model knows about
- *    (website, socials, rating, hours). Knowledge-based, not live web —
- *    every result carries a confidence level and must be treated as a
- *    suggestion to verify, never ground truth.
+ *  - enrich: look the business up on the live web (website, socials,
+ *    rating, hours). Every result carries a confidence level and must be
+ *    treated as a suggestion to verify, never ground truth.
  *  - analyze: the Heaven's Leaf sales brain. Compatibility score with
  *    reasoning, Lounge DNA tags, pursue/maybe/skip verdict, order
  *    estimates, and a full structured sales briefing.
@@ -62,38 +63,53 @@ const EnrichmentSchema = z.object({
 
 export type ProspectEnrichment = z.infer<typeof EnrichmentSchema>;
 
+const nullableString = { type: ["string", "null"] };
+const ENRICHMENT_KEYS = [
+  "website", "instagram", "facebook", "yelp", "googleProfile", "phone", "street",
+  "city", "state", "zipCode", "businessType", "businessHours", "description",
+] as const;
+const ENRICHMENT_JSON_SCHEMA: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    recognized: { type: "boolean" },
+    ...Object.fromEntries(ENRICHMENT_KEYS.map((k) => [k, nullableString])),
+    googleRating: { type: ["number", "null"] },
+    confidence: { type: "string", enum: ["high", "medium", "low"] },
+    note: nullableString,
+  },
+  required: ["recognized", ...ENRICHMENT_KEYS, "googleRating", "confidence", "note"],
+};
+
 export async function enrichProspectAI(
   p: Prospect,
 ): Promise<{ ok: true; data: ProspectEnrichment } | { ok: false; error: string }> {
   try {
-    const completion = await openai().chat.completions.create({
-      model: "gpt-4o",
-      temperature: 0,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content: `You help a cigar wholesaler fill in prospect records for cigar lounges and tobacco retailers in the USA. Given a business, report what you genuinely know about it as JSON:
-
-{"recognized": boolean, "website": string|null, "instagram": string|null, "facebook": string|null, "yelp": string|null, "googleProfile": string|null, "phone": string|null, "street": string|null, "city": string|null, "state": string|null, "zipCode": string|null, "businessType": string|null, "businessHours": string|null, "description": string|null, "googleRating": number|null, "confidence": "high"|"medium"|"low", "note": string|null}
+    const { raw } = await webResearchJson({
+      system: `You help a cigar wholesaler fill in prospect records for cigar lounges and tobacco retailers in the USA. Use web search to look the business up — its own website first, then its Google, Yelp, Instagram and Facebook listings — and report what the results confirm.
 
 Rules:
-- Only report what you actually recognize. NEVER invent URLs, handles, street numbers, or ratings. null is always better than a guess.
-- If you don't recognize the business, set recognized=false and use "note" to say so; you may still infer businessType/description from the name.
+- Only report what a search result shows. NEVER invent URLs, handles, street numbers, or ratings. null is always better than a guess.
+- If you can't find the business, set recognized=false and use "note" to say so; you may still infer businessType/description from the name.
 - businessType: one of "Retail", "Retail + lounge", "Private club", "Membership lounge" if determinable.
-- Social handles as full URLs. US state as 2-letter code.`,
-        },
-        { role: "user", content: prospectFacts(p) },
-      ],
+- Social handles as full URLs. US state as 2-letter code. businessHours as one short line. description = 1–2 plain sentences on what the place is and who goes there.
+- confidence: high = confirmed on the business's own site or two listings that agree; medium = one listing; low = uncertain match.
+- Plain text only, no markdown links. "note" = one short sentence naming where the info came from.`,
+      user: prospectFacts(p),
+      schema: ENRICHMENT_JSON_SCHEMA,
+      name: "prospect_enrichment",
+      tier: "lookup",
+      effort: "low",
+      contextSize: "medium",
     });
-    const raw = completion.choices[0]?.message?.content;
     if (!raw) return { ok: false, error: "Empty AI response." };
-    return { ok: true, data: EnrichmentSchema.parse(JSON.parse(raw)) };
+    const data = EnrichmentSchema.parse(raw);
+    for (const [k, v] of Object.entries(data)) {
+      if (typeof v === "string") (data as Record<string, unknown>)[k] = stripCitations(v) || null;
+    }
+    return { ok: true, data };
   } catch (e) {
-    return {
-      ok: false,
-      error: `Enrichment failed: ${e instanceof Error ? e.message : "unknown"}`,
-    };
+    return { ok: false, error: webResearchError(e, "Enrichment") };
   }
 }
 
@@ -154,8 +170,7 @@ export async function analyzeProspectAI(
 ): Promise<{ ok: true; data: ProspectAnalysis } | { ok: false; error: string }> {
   try {
     const completion = await openai().chat.completions.create({
-      model: "gpt-4o",
-      temperature: 0.3,
+      model: MODELS.primary(),
       response_format: { type: "json_object" },
       messages: [
         {
@@ -214,8 +229,7 @@ export async function parseProspectQueryAI(
 ): Promise<{ ok: true; data: ProspectSearchFilters } | { ok: false; error: string }> {
   try {
     const completion = await openai().chat.completions.create({
-      model: "gpt-4o-mini",
-      temperature: 0,
+      model: MODELS.fast(),
       response_format: { type: "json_object" },
       messages: [
         {

@@ -21,9 +21,13 @@ const schema = z.object({
   SUPABASE_STORAGE_BUCKET: z.string().default("emberos-assets"),
 
   OPENAI_API_KEY: optStr,
-  OPENAI_MODEL_PRIMARY: z.string().default("gpt-4o"),
-  OPENAI_MODEL_FAST: z.string().default("gpt-4o-mini"),
+  OPENAI_MODEL_PRIMARY: z.string().default("gpt-6.2-sol"),
+  OPENAI_MODEL_FAST: z.string().default("gpt-6-luna"),
   OPENAI_EMBEDDING_MODEL: z.string().default("text-embedding-3-large"),
+  // Web-research models (Responses API + web_search). Scout = open-ended
+  // discovery; lookup = one known business. Empty string falls back too.
+  OPENAI_MODEL_SCOUT: z.preprocess((v) => (v === "" ? undefined : v), z.string().default("gpt-6.2-sol")),
+  OPENAI_MODEL_LOOKUP: z.preprocess((v) => (v === "" ? undefined : v), z.string().default("gpt-6.1-terra")),
 
   UPSTASH_REDIS_REST_URL: optUrl,
   UPSTASH_REDIS_REST_TOKEN: optStr,
@@ -83,6 +87,8 @@ const raw = {
   OPENAI_MODEL_PRIMARY: process.env.OPENAI_MODEL_PRIMARY,
   OPENAI_MODEL_FAST: process.env.OPENAI_MODEL_FAST,
   OPENAI_EMBEDDING_MODEL: process.env.OPENAI_EMBEDDING_MODEL,
+  OPENAI_MODEL_SCOUT: process.env.OPENAI_MODEL_SCOUT,
+  OPENAI_MODEL_LOOKUP: process.env.OPENAI_MODEL_LOOKUP,
 
   UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
   UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,

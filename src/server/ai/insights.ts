@@ -69,7 +69,6 @@ ${summary}`;
   const client = openai();
   const response = await client.chat.completions.create({
     model: MODELS.primary(),
-    temperature: 0.6,
     messages: [
       { role: "system", content: system },
       { role: "user", content: userPrompt },
