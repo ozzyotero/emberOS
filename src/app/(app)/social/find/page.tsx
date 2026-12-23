@@ -9,8 +9,8 @@ import { getHashtagBrief } from "@/server/social/scout";
 
 export const metadata = { title: "Find accounts" };
 export const dynamic = "force-dynamic";
-// Web-search calls to OpenAI can take a while
-export const maxDuration = 60;
+// A scouting search runs several live web searches — typically 45–90s.
+export const maxDuration = 180;
 
 export default async function FindAccountsPage() {
   await requireUser();

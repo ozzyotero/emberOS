@@ -63,7 +63,6 @@ const STEP_HANDLERS: Record<string, StepHandler> = {
 
     const r = await client.chat.completions.create({
       model,
-      temperature: 0.85,
       messages: [
         { role: "system", content: brandVoiceSystemPrompt() },
         {
@@ -156,7 +155,6 @@ HTML formatting allowed: <b>, <i>, <a href>`,
     const model = MODELS.primary();
     const r = await client.chat.completions.create({
       model,
-      temperature: 0.85,
       messages: [
         { role: "system", content: brandVoiceSystemPrompt() },
         {

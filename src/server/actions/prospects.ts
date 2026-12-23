@@ -730,7 +730,6 @@ export async function extractProspectFromScreenshots(
   try {
     const r = await openai().chat.completions.create({
       model: MODELS.primary(),
-      temperature: 0,
       response_format: { type: "json_object" },
       messages: [
         {

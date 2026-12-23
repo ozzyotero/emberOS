@@ -4,6 +4,7 @@ import {
   normalizeHashtagBrief,
   parseFollowers,
   parseModelJson,
+  stripCitations,
 } from "./scout-parse";
 
 describe("parseModelJson", () => {
@@ -11,6 +12,25 @@ describe("parseModelJson", () => {
     expect(parseModelJson('```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(parseModelJson('Here you go: {"a":[1,2]} hope that helps')).toEqual({ a: [1, 2] });
     expect(parseModelJson("nothing here")).toBeNull();
+  });
+});
+
+describe("stripCitations", () => {
+  it("removes source markers and OpenAI tracking params", () => {
+    expect(stripCitations("~64K ([influencer-hero.com](https://www.influencer-hero.com/top))")).toBe("~64K");
+    expect(stripCitations("Confirmed by the official site. ([x.com](https://x.com/contact/?utm_source=openai))")).toBe("Confirmed by the official site.");
+    expect(stripCitations("See [the lounge](https://lounge.com) for hours")).toBe("See the lounge for hours");
+    expect(stripCitations("https://findycigars.com/?utm_source=openai")).toBe("https://findycigars.com/");
+    expect(stripCitations("https://a.com/p?utm_source=openai&x=1")).toBe("https://a.com/p?x=1");
+    expect(stripCitations("https://a.com/p?x=1&utm_source=openai")).toBe("https://a.com/p?x=1");
+  });
+
+  it("is applied to scouted candidates", () => {
+    const [c] = normalizeCandidates({
+      accounts: [{ name: "Jeremy Siers", instagramUrl: "https://www.instagram.com/jeremysiers/", kind: "influencer", followers: "~64K ([site.com](https://site.com/list))", summary: "Cigar reviews. ([site.com](https://site.com))" }],
+    });
+    expect(c?.followersApprox).toBe(64000);
+    expect(c?.summary).toBe("Cigar reviews.");
   });
 });
 

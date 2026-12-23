@@ -527,7 +527,6 @@ export async function voiceEventSale(
   try {
     const r = await client.chat.completions.create({
       model: MODELS.fast(),
-      temperature: 0,
       response_format: { type: "json_object" },
       messages: [
         {

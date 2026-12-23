@@ -62,7 +62,6 @@ export async function repurposeContent(req: RepurposeRequest): Promise<{
   const response = await client.chat.completions.create({
     model,
     response_format: { type: "json_object" },
-    temperature: 0.7,
     messages: [
       { role: "system", content: brandVoiceSystemPrompt(req.brandVoiceNotes) },
       { role: "system", content: SYSTEM },

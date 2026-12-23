@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
+import { MODELS } from "@/lib/openai";
 import {
   generateReflection,
   type GeneratedReflection,
@@ -179,6 +180,6 @@ function meta(r: GeneratedReflection) {
     register: r.register,
     promptTokens: r.promptTokens,
     completionTokens: r.completionTokens,
-    model: "gpt-4o",
+    model: MODELS.primary(),
   };
 }

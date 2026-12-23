@@ -185,7 +185,7 @@ function CreateForm({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="CONTENT_PUBLISHED">
-                    Content published (e.g. WordPress)
+                    Content published
                   </SelectItem>
                   <SelectItem value="MANUAL">Manual only</SelectItem>
                   <SelectItem value="SCHEDULED">Scheduled (cron)</SelectItem>

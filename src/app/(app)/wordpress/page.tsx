@@ -1,11 +1,8 @@
-import Link from "next/link";
 import {
   ExternalLink,
   FileText,
   Globe,
-  Plus,
   ShieldAlert,
-  Sparkles,
 } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import {
@@ -52,7 +49,7 @@ export default async function WordPressPage() {
         <PageHeader
           eyebrow="WordPress"
           title="Long-form. Indexed. Owned."
-          description="Connect a WordPress site to publish from EmberOS."
+          description="Connect a WordPress site to see its posts here."
         />
         <NotConfiguredCard missingVars={snapshot.missingVars} />
       </div>
@@ -98,18 +95,13 @@ export default async function WordPressPage() {
         title={site.name || "Long-form. Indexed. Owned."}
         description={
           site.description ||
-          "Publish drafts, schedule articles, manage SEO meta — all from here."
+          "Published, scheduled, and draft articles from your WordPress site."
         }
       >
         <Button variant="outline" size="sm" asChild>
           <a href={site.url} target="_blank" rel="noopener noreferrer">
             <Globe className="h-4 w-4" /> Open Site
           </a>
-        </Button>
-        <Button variant="gold" size="sm" asChild>
-          <Link href="/wordpress/new">
-            <Plus className="h-4 w-4" /> New Article
-          </Link>
         </Button>
       </PageHeader>
 
@@ -149,7 +141,7 @@ export default async function WordPressPage() {
         <CardContent className="pt-0">
           {posts.length === 0 ? (
             <div className="text-sm text-muted-foreground py-8 text-center">
-              No posts yet — draft your first one from the AI Studio.
+              No posts yet.
             </div>
           ) : (
             <ul className="divide-y divide-white/[0.04]">
@@ -199,32 +191,6 @@ export default async function WordPressPage() {
           )}
         </CardContent>
       </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-ember-300" />
-            AI-Assisted Workflow
-          </CardTitle>
-          <CardDescription>Two ways to publish from EmberOS.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid sm:grid-cols-2 gap-4 text-sm">
-          <FlowStep
-            num="1"
-            title="Generate in the Studio"
-            body="Open AI Content Studio → SEO Article → write topic → strike the match. Copy the markdown."
-            href="/studio"
-            cta="Open Studio"
-          />
-          <FlowStep
-            num="2"
-            title="Compose & publish here"
-            body="Paste into the composer, set Yoast meta + slug + schedule, then ship as draft, scheduled, or published."
-            href="/wordpress/new"
-            cta="New Article"
-          />
-        </CardContent>
-      </Card>
     </div>
   );
 }
@@ -251,35 +217,6 @@ function StatCard({
         </div>
       </CardContent>
     </Card>
-  );
-}
-
-function FlowStep({
-  num,
-  title,
-  body,
-  href,
-  cta,
-}: {
-  num: string;
-  title: string;
-  body: string;
-  href: string;
-  cta: string;
-}) {
-  return (
-    <div className="rounded-lg border border-white/[0.05] bg-ink-900/40 p-4 space-y-3">
-      <div className="flex items-center gap-3">
-        <div className="h-7 w-7 rounded-full bg-ember-500/15 border border-ember-500/30 flex items-center justify-center text-xs text-ember-200 font-mono">
-          {num}
-        </div>
-        <div className="font-medium text-ivory">{title}</div>
-      </div>
-      <p className="text-xs text-muted-foreground">{body}</p>
-      <Button variant="outline" size="sm" asChild>
-        <Link href={href}>{cta}</Link>
-      </Button>
-    </div>
   );
 }
 
