@@ -18,6 +18,72 @@ Once you have a CSV, open `/analytics/import` in EmberOS → pick the source + r
 
 ---
 
+## Auto-sync (skip the CSVs)
+
+Every configured source is pulled through its API by the `daily-jobs` cron
+(11:00 UTC) and stored as the same `AnalyticsImport` rows a CSV upload
+creates, so the dashboard, panels and AI insights don't care which way the
+data arrived. **Sync now** on `/analytics` runs the same pull on demand.
+CSV upload keeps working as a fallback for anything not connected.
+
+| Source | Reports it replaces | Env vars |
+|---|---|---|
+| Meta Graph — Instagram | Content insights, Account overview | `META_ACCESS_TOKEN`, `META_INSTAGRAM_BUSINESS_ID` |
+| Meta Graph — Facebook Page | Content insights, Page overview | `META_ACCESS_TOKEN`, `META_FACEBOOK_PAGE_ID` |
+| GA4 Data API | Traffic acquisition, Pages and screens, Demographics | `GOOGLE_SERVICE_ACCOUNT_JSON`, `GA4_PROPERTY_ID` |
+| Search Console API | Queries, Pages | `GOOGLE_SERVICE_ACCOUNT_JSON`, `GSC_SITE_URL` |
+
+`/api/health` reports `instagram`, `facebook`, `ga4` and `searchConsole`
+booleans so you can confirm production picked the vars up.
+
+### Meta setup
+
+Same token the Instagram scouting uses. For a token that doesn't expire
+every 60 days, create a **System User** in Meta Business Settings, assign
+it the Page + Instagram account with `pages_read_engagement`,
+`read_insights`, `instagram_basic` and `instagram_manage_insights`, and
+generate its token. `META_FACEBOOK_PAGE_ID` is the numeric Page ID
+(Page → About → Page transparency).
+
+Graph trims which metrics each media type supports; the sync tries a
+preferred set and falls back, and notes in the import's warnings when a
+post came back with likes/comments only.
+
+### Google setup (one time, ~10 minutes)
+
+1. <https://console.cloud.google.com> → create (or pick) a project → **APIs &
+   Services → Enable APIs** → enable **Google Analytics Data API** and
+   **Google Search Console API**.
+2. **IAM → Service Accounts → Create**. No roles needed. Open it → **Keys →
+   Add key → JSON**. Download the file.
+3. Give that service account's email **Viewer** access:
+   - GA4: Admin → Property → Property access management → Add.
+   - Search Console: Settings → Users and permissions → Add user (Restricted
+     is enough).
+4. Set on Vercel (and `.env.local`):
+
+```
+GOOGLE_SERVICE_ACCOUNT_JSON=<paste the JSON file contents, or base64 of it>
+GA4_PROPERTY_ID=123456789          # Admin → Property settings → Property ID
+GSC_SITE_URL=sc-domain:heavensleaf.com   # or https://heavensleaf.com/ for a URL-prefix property
+```
+
+Windows: GA4 pulls the last 28 days ending yesterday; Search Console the
+28 days ending three days ago (its data lags). Both are constants at the
+top of `src/server/analytics/sync/google.ts`.
+
+### Where the code lives
+
+| What | Where |
+|---|---|
+| Orchestrator (stores rows, per-source error isolation) | `src/server/analytics/sync/index.ts` |
+| Meta Graph builders | `src/server/analytics/sync/meta.ts` |
+| GA4 + Search Console builders | `src/server/analytics/sync/google.ts` |
+| Service-account auth (no SDK) | `src/server/integrations/google-auth.ts` |
+| Sync now action + button | `src/server/actions/import-analytics.ts`, `src/components/analytics/sync-now-button.tsx` |
+
+---
+
 ## Google Analytics 4
 
 ### Step-by-step
@@ -216,6 +282,10 @@ You'll get a toast notification with the row count. The data appears on `/analyt
 ---
 
 ## Recommended cadence
+
+With auto-sync connected there is nothing to upload — open `/analytics` on
+Sunday, hit **Generate insights**, read for two minutes. The manual rhythm
+below is for sources that aren't connected yet.
 
 **Sunday morning** is the natural rhythm for a content brand. Drop in:
 

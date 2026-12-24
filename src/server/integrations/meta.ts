@@ -3,7 +3,7 @@ import { env } from "@/lib/env";
 import { ok, err, type Outcome, type PublishResult } from "./types";
 import type { IgBusinessDiscovery, IgComment, IgMedia } from "@/server/social/instagram";
 
-const GRAPH = "https://graph.facebook.com/v21.0";
+const GRAPH = "https://graph.facebook.com/v26.0";
 
 async function metaFetch<T>(
   path: string,
@@ -104,6 +104,16 @@ export async function getInsights(
 // Requires an Instagram Business/Creator account linked to a Facebook
 // Page, plus META_ACCESS_TOKEN and META_INSTAGRAM_BUSINESS_ID.
 // ─────────────────────────────────────────────────────────────────
+
+/** Generic authenticated GET against the Graph API (used by analytics sync). */
+export async function metaGet<T>(path: string, params: Record<string, string> = {}): Promise<Outcome<T>> {
+  const qs = new URLSearchParams(params).toString();
+  return metaFetch<T>(qs ? `${path}${path.includes("?") ? "&" : "?"}${qs}` : path);
+}
+
+export function facebookPageConfigured(): boolean {
+  return Boolean(env.META_ACCESS_TOKEN && env.META_FACEBOOK_PAGE_ID);
+}
 
 export function instagramConfigured(): boolean {
   return Boolean(env.META_ACCESS_TOKEN && env.META_INSTAGRAM_BUSINESS_ID);

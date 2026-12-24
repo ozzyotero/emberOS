@@ -158,3 +158,74 @@ export const ICP_RANGES = ICP_TIERS.map((t, i) => ({
   rating: t.rating,
   tier: t,
 }));
+
+// ─────────────────────────────────────────────────────────────────
+// AI pre-score — an estimate from public information, stored alongside
+// the answers under a reserved key until a rep confirms on a visit.
+// ─────────────────────────────────────────────────────────────────
+
+/** Reserved key inside `icpAnswers`. Never a criterion key, so score math ignores it. */
+export const ICP_AI_KEY = "_ai";
+
+export type IcpAiMeta = {
+  /** ISO timestamp of the estimate */
+  at: string;
+  /** False when the business couldn't be found online — nothing was scored. */
+  recognized: boolean;
+  /** Criterion keys the AI answered */
+  keys: string[];
+  /** One line of evidence per answered criterion */
+  evidence: Record<string, string>;
+  summary: string | null;
+};
+
+/** The AI-estimate marker on stored answers, or null once a rep has saved their own. */
+export function icpAiMeta(stored: unknown): IcpAiMeta | null {
+  if (!stored || typeof stored !== "object" || Array.isArray(stored)) return null;
+  const m = (stored as Record<string, unknown>)[ICP_AI_KEY];
+  if (!m || typeof m !== "object" || Array.isArray(m)) return null;
+  const o = m as Record<string, unknown>;
+  if (typeof o.at !== "string") return null;
+  const evidence: Record<string, string> = {};
+  if (o.evidence && typeof o.evidence === "object" && !Array.isArray(o.evidence)) {
+    for (const [k, v] of Object.entries(o.evidence)) if (typeof v === "string" && v) evidence[k] = v;
+  }
+  return {
+    at: o.at,
+    recognized: o.recognized !== false,
+    keys: Array.isArray(o.keys) ? o.keys.filter((k): k is string => typeof k === "string") : [],
+    evidence,
+    summary: typeof o.summary === "string" && o.summary ? o.summary : null,
+  };
+}
+
+/** Stored answers with only legal criterion values — drops the AI marker and anything unknown. */
+export function cleanIcpAnswers(stored: unknown): IcpAnswers {
+  const out: IcpAnswers = {};
+  if (!stored || typeof stored !== "object" || Array.isArray(stored)) return out;
+  for (const c of ICP_CRITERIA) {
+    const v = (stored as Record<string, unknown>)[c.key];
+    if (isValidAnswer(c, v)) out[c.key] = v;
+  }
+  return out;
+}
+
+/**
+ * Turn raw model output into legal answers. Anything the model left null,
+ * or answered with an illegal value, is simply not answered.
+ */
+export function answersFromEstimate(
+  raw: Record<string, unknown>,
+  rawEvidence: Record<string, unknown> = {},
+): { answers: IcpAnswers; evidence: Record<string, string> } {
+  const answers: IcpAnswers = {};
+  const evidence: Record<string, string> = {};
+  for (const c of ICP_CRITERIA) {
+    const v = raw[c.key];
+    if (v == null || !isValidAnswer(c, v)) continue;
+    answers[c.key] = v;
+    const e = rawEvidence[c.key];
+    if (typeof e === "string" && e.trim()) evidence[c.key] = e.trim().slice(0, 240);
+  }
+  return { answers, evidence };
+}

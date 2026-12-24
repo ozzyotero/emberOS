@@ -364,7 +364,11 @@ export async function enrichProspect(id: string): Promise<ProspectResult> {
       businessHours: p.businessHours ?? e.businessHours ?? undefined,
       description: p.description ?? e.description ?? undefined,
       googleRating: p.googleRating ?? e.googleRating ?? undefined,
-      aiEnrichment: e as object,
+      // Keep anything else stored alongside the enrichment (e.g. Instagram stats).
+      aiEnrichment: {
+        ...(p.aiEnrichment && typeof p.aiEnrichment === "object" && !Array.isArray(p.aiEnrichment) ? p.aiEnrichment : {}),
+        ...e,
+      } as object,
     },
   });
   revalidateProspects(id);

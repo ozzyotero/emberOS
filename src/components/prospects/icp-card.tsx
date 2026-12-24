@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ClipboardCheck, Loader2, Save, Star } from "lucide-react";
+import { ClipboardCheck, Loader2, Save, Sparkles, Star } from "lucide-react";
 import { toast } from "sonner";
 import {
   Card,
@@ -28,11 +28,13 @@ import {
   ICP_MAX_SCORE,
   computeIcpScore,
   icpTier,
+  type IcpAiMeta,
   type IcpAnswers,
   type IcpAnswerValue,
   type IcpCriterion,
 } from "@/lib/icp";
 import { saveIcpAssessment } from "@/server/actions/prospects";
+import { prescoreProspectIcp } from "@/server/actions/icp-prescore";
 
 const HUMIDOR_SIZES = ["small", "medium", "large", "walk-in"];
 
@@ -54,14 +56,21 @@ export function IcpCard({
   initialAnswers,
   initialDetails,
   scoredAt,
+  aiMeta,
+  canPrescore,
 }: {
   prospectId: string;
   initialAnswers: IcpAnswers;
   initialDetails: IcpDetails;
   scoredAt: string | null;
+  /** Set while the stored answers are an AI estimate nobody has confirmed. */
+  aiMeta: IcpAiMeta | null;
+  /** False once a rep has saved their own assessment — the AI never overwrites it. */
+  canPrescore: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [estimating, startEstimate] = useTransition();
   const [answers, setAnswers] = useState<IcpAnswers>(initialAnswers);
   const [details, setDetails] = useState<IcpDetails>(initialDetails);
   const [dirty, setDirty] = useState(false);
@@ -108,6 +117,24 @@ export function IcpCard({
     });
   }
 
+  function estimate() {
+    startEstimate(async () => {
+      const r = await prescoreProspectIcp(prospectId);
+      if (!r.ok) {
+        toast.error(r.error);
+        return;
+      }
+      if (!r.recognized) toast.error("The AI couldn't find this business online — score it on your visit.");
+      else if (r.score == null) toast.error("Found the business, but nothing public to score it on yet.");
+      else toast.success(`AI estimate: ${r.score}/${ICP_MAX_SCORE} from ${r.answered} of ${total} criteria.`);
+      router.refresh();
+    });
+  }
+
+  const aiDate = aiMeta
+    ? new Date(aiMeta.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+    : null;
+
   return (
     <Card>
       <CardHeader>
@@ -148,10 +175,24 @@ export function IcpCard({
               <div className="text-[10px] text-muted-foreground">not assessed</div>
             )}
             <div className="text-[10px] text-muted-foreground">
-              {answered}/{total} answered
+              {answered}/{total} answered{aiMeta && !dirty ? " · AI estimate" : ""}
             </div>
           </div>
         </div>
+        {aiMeta && (
+          <div className="rounded-md border border-ember-500/25 bg-ember-500/[0.06] px-3 py-2 text-xs text-ivory/90 space-y-1">
+            <div className="flex items-center gap-1.5 text-ember-200 font-medium">
+              <Sparkles className="h-3 w-3" />
+              {aiMeta.recognized ? `AI estimate from public information · ${aiDate}` : `AI couldn't find this business online · ${aiDate}`}
+            </div>
+            {aiMeta.summary && <p>{aiMeta.summary}</p>}
+            <p className="text-muted-foreground">
+              {aiMeta.recognized
+                ? "Only criteria with public evidence are answered; the rest count as zero until you fill them in. Check it on your visit — saving makes it your assessment."
+                : "Nothing was scored. Fill in the checklist on your visit."}
+            </p>
+          </div>
+        )}
         {tier && (
           <div className="rounded-md border border-white/[0.06] bg-ink-900/40 px-3 py-2 text-xs text-ivory/90 flex items-center gap-2">
             <span className={cn("h-2 w-2 rounded-full shrink-0", tier.dotClass)} />
@@ -169,6 +210,7 @@ export function IcpCard({
               key={c.key}
               criterion={c}
               value={answers[c.key] ?? null}
+              evidence={aiMeta?.evidence[c.key] ?? null}
               onChange={(v) => setAnswer(c.key, v)}
             />
           ))}
@@ -221,13 +263,24 @@ export function IcpCard({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3">
+        <div className="flex items-center justify-end gap-3 flex-wrap">
           {dirty && (
             <span className="text-[11px] text-amber-300">Unsaved changes</span>
           )}
-          <Button variant="gold" size="sm" onClick={save} disabled={pending || !dirty}>
+          {canPrescore && (
+            <Button variant="outline" size="sm" onClick={estimate} disabled={estimating || pending || dirty}>
+              {estimating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-ember-300" />}
+              {estimating ? "Researching…" : aiMeta ? "Re-run AI estimate" : "AI pre-score"}
+            </Button>
+          )}
+          <Button
+            variant="gold"
+            size="sm"
+            onClick={save}
+            disabled={pending || estimating || (!dirty && !(aiMeta && answered > 0))}
+          >
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            Save assessment
+            {aiMeta && !dirty ? "Confirm assessment" : "Save assessment"}
           </Button>
         </div>
       </CardContent>
@@ -238,17 +291,26 @@ export function IcpCard({
 function CriterionRow({
   criterion: c,
   value,
+  evidence,
   onChange,
 }: {
   criterion: IcpCriterion;
   value: IcpAnswerValue | null;
+  /** What the AI saw online for this answer, when the answer is an estimate. */
+  evidence: string | null;
   onChange: (v: IcpAnswerValue | null) => void;
 }) {
   return (
     <div className="py-2.5 flex items-center justify-between gap-4 flex-wrap">
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1 basis-56">
         <div className="text-sm text-ivory">{c.label}</div>
         <div className="text-[10px] text-muted-foreground">{c.weight} pts</div>
+        {evidence && value != null && (
+          <div className="text-[11px] text-muted-foreground mt-0.5 flex gap-1">
+            <Sparkles className="h-3 w-3 mt-0.5 shrink-0 text-ember-300/70" />
+            <span>{evidence}</span>
+          </div>
+        )}
       </div>
       {c.kind === "boolean" && (
         <div className="flex gap-1">

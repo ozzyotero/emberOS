@@ -41,6 +41,8 @@ import { getInternalAnalytics, type AnalyticsRange } from "@/server/analytics";
 import { getLatestImports } from "@/server/analytics/imports";
 import { buildDashboard } from "@/server/analytics/dashboard";
 import { ImportedDataPanels } from "@/components/analytics/imported-panels";
+import { SyncNowButton } from "@/components/analytics/sync-now-button";
+import { analyticsSyncConfigured } from "@/server/analytics/sync";
 import { UnifiedDashboard } from "@/components/analytics/unified-dashboard";
 
 export const metadata = { title: "Analytics" };
@@ -76,6 +78,7 @@ export default async function AnalyticsPage({
         description="Imported data from your channels, AI insights about what's working, and live internal metrics — all in one place."
       >
         <RangeSwitcher current={range} />
+        <SyncNowButton configured={Object.values(analyticsSyncConfigured()).some(Boolean)} />
         <Button variant="outline" size="sm" asChild>
           <Link href="/analytics/guide">
             <BookOpen className="h-4 w-4" /> How to upload

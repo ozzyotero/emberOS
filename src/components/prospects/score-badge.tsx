@@ -5,9 +5,12 @@ import { icpTier } from "@/lib/icp";
 export function IcpScoreBadge({
   score,
   showRating,
+  estimated,
 }: {
   score: number | null;
   showRating?: boolean;
+  /** AI estimate nobody has confirmed yet — drawn with a dashed border. */
+  estimated?: boolean;
 }) {
   if (score == null) {
     return <span className="text-[10px] text-muted-foreground italic">—</span>;
@@ -19,14 +22,16 @@ export function IcpScoreBadge({
         className={cn(
           "inline-flex items-center justify-center h-7 w-9 rounded-md text-xs font-semibold tabular-nums border",
           tier.badgeClass,
+          estimated && "border-dashed",
         )}
-        title={`ICP: ${score}/100 · ${tier.rating}`}
+        title={`ICP: ${score}/100 · ${tier.rating}${estimated ? " · AI estimate, not yet confirmed" : ""}`}
       >
         {score}
       </span>
       {showRating && (
         <span className={cn("text-[10px] whitespace-nowrap", tier.textClass)}>
           {tier.rating}
+          {estimated && <span className="text-muted-foreground"> · AI estimate</span>}
         </span>
       )}
     </span>

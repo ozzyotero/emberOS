@@ -115,3 +115,24 @@ export async function deleteImport(id: string): Promise<ImportResult> {
     warnings: [],
   };
 }
+
+/** Pull every configured source (Meta Graph, GA4, Search Console) right now. */
+export async function syncAnalyticsNow(): Promise<
+  | { ok: true; stored: number; failed: Array<{ reportType: string; error: string }>; skipped: string[] }
+  | { ok: false; error: string }
+> {
+  const user = await requireUser();
+  const { syncAnalytics } = await import("@/server/analytics/sync");
+  const r = await syncAnalytics({ actorId: user.id });
+  if (!r.ran) {
+    return { ok: false, error: r.outcomes[0]?.error ?? "No analytics source is configured — see the import guide." };
+  }
+  revalidatePath("/analytics");
+  revalidatePath("/analytics/import");
+  return {
+    ok: true,
+    stored: r.outcomes.filter((o) => o.ok).length,
+    failed: r.outcomes.filter((o) => !o.ok && o.error).map((o) => ({ reportType: o.reportType, error: o.error! })),
+    skipped: r.outcomes.filter((o) => o.skipped).map((o) => o.reportType),
+  };
+}

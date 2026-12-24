@@ -1,5 +1,6 @@
 import { env } from "@/lib/env";
-import { instagramConfigured } from "@/server/integrations/meta";
+import { facebookPageConfigured, instagramConfigured } from "@/server/integrations/meta";
+import { ga4Configured, gscConfigured } from "@/server/analytics/sync/google";
 import { pushConfigured } from "@/server/notifications/push";
 import { emailConfigured } from "@/server/notifications/email";
 
@@ -21,6 +22,9 @@ export async function GET() {
         push: pushConfigured(),
         email: emailConfigured(),
         instagram: instagramConfigured(),
+        facebook: facebookPageConfigured(),
+        ga4: ga4Configured(),
+        searchConsole: gscConfigured(),
         cronSecret: Boolean(env.CRON_SECRET),
       },
       time: new Date().toISOString(),

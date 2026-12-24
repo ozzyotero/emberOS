@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowDown, ArrowUp, ArrowUpDown, Loader2, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Loader2, Sparkles, Target, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +21,7 @@ import {
   bulkDeleteProspects,
   setProspectStage,
 } from "@/server/actions/prospects";
+import { batchPrescoreIcp } from "@/server/actions/icp-prescore";
 
 const STAGE_OPTIONS = [
   "LEAD",
@@ -92,16 +93,21 @@ export function ProspectListClient({
   rows,
   isAdmin,
   unanalyzedCount,
+  icpUnscoredCount,
 }: {
   rows: ProspectListRow[];
   isAdmin: boolean;
   unanalyzedCount: number;
+  /** Prospects with no ICP score from a rep or the AI yet */
+  icpUnscoredCount: number;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pending, startTransition] = useTransition();
   const [batchRunning, setBatchRunning] = useState(false);
   const [batchDone, setBatchDone] = useState(0);
+  const [icpRunning, setIcpRunning] = useState(false);
+  const [icpDone, setIcpDone] = useState(0);
 
   const allSelected = rows.length > 0 && selected.size === rows.length;
 
@@ -156,6 +162,51 @@ export function ProspectListClient({
     }
   }
 
+  // ICP pre-score: 4 web lookups per call, repeated until none remain.
+  async function runIcpPrescore() {
+    if (
+      !confirm(
+        `Research ${icpUnscoredCount} prospect${icpUnscoredCount === 1 ? "" : "s"} online and estimate their ICP score? ` +
+          "Each one is a live web lookup (about 10 seconds and a few cents). Estimates are marked as AI and never replace a score your team entered. Keep this tab open.",
+      )
+    )
+      return;
+    setIcpRunning(true);
+    setIcpDone(0);
+    try {
+      let remaining = icpUnscoredCount;
+      let scored = 0;
+      let notFound = 0;
+      let strikes = 0;
+      while (remaining > 0) {
+        const r = await batchPrescoreIcp(4);
+        if (!r.ok) {
+          toast.error(r.error);
+          break;
+        }
+        scored += r.scored;
+        notFound += r.notFound;
+        setIcpDone(scored + notFound);
+        // Two rounds in a row with nothing done means the AI is down, not slow.
+        strikes = r.scored + r.notFound === 0 ? strikes + 1 : 0;
+        if (strikes >= 2) {
+          toast.error(r.firstError ?? "ICP pre-scoring is failing — check the OpenAI configuration.");
+          break;
+        }
+        remaining = r.remaining;
+      }
+      if (scored + notFound > 0) {
+        toast.success(
+          `Estimated ${scored} prospect${scored === 1 ? "" : "s"}` +
+            (notFound > 0 ? ` · ${notFound} had nothing public to score` : "") + ".",
+        );
+      }
+      router.refresh();
+    } finally {
+      setIcpRunning(false);
+    }
+  }
+
   return (
     <div className="space-y-1">
       <div className="flex items-center gap-3 py-2 border-b border-white/[0.05] flex-wrap">
@@ -192,12 +243,33 @@ export function ProspectListClient({
             Select prospects for bulk actions
           </span>
         )}
-        {unanalyzedCount > 0 && (
+        {icpUnscoredCount > 0 && (
           <Button
             variant="outline"
             size="sm"
             className="ml-auto"
-            disabled={batchRunning}
+            disabled={icpRunning || batchRunning}
+            onClick={() => void runIcpPrescore()}
+          >
+            {icpRunning ? (
+              <>
+                <Loader2 className="h-3 w-3 animate-spin" />
+                Researching… {icpDone}/{icpUnscoredCount}
+              </>
+            ) : (
+              <>
+                <Target className="h-3 w-3 text-ember-300" />
+                ICP pre-score {icpUnscoredCount}
+              </>
+            )}
+          </Button>
+        )}
+        {unanalyzedCount > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            className={icpUnscoredCount > 0 ? undefined : "ml-auto"}
+            disabled={batchRunning || icpRunning}
             onClick={() => void runBatchAnalysis()}
           >
             {batchRunning ? (
@@ -244,7 +316,7 @@ export function ProspectListClient({
                 </td>
                 <td className="py-2.5 px-2">
                   <div className="space-y-0.5">
-                    <IcpScoreBadge score={p.icpScore} />
+                    <IcpScoreBadge score={p.icpScore} estimated={p.icpEstimated} />
                     {p.icpScore != null && (
                       <div className={`text-[9px] whitespace-nowrap ${icpTier(p.icpScore).textClass}`}>
                         {icpTier(p.icpScore).rating}
