@@ -4,6 +4,7 @@ import {
   CalendarClock,
   Camera,
   Columns3,
+  Filter,
   List,
   Plus,
   Sparkles,
@@ -136,6 +137,11 @@ export default async function ProspectsPage({
         title="Prospecting"
         description="Find, score, and win the next Heaven's Leaf accounts — AI does the homework."
       >
+        <Button variant="outline" size="sm" asChild>
+          <Link href="/prospects/funnel">
+            <Filter className="h-4 w-4" /> Funnel
+          </Link>
+        </Button>
         <Button variant="outline" size="sm" asChild>
           <Link href="/prospects/reports">
             <BarChart3 className="h-4 w-4" /> Reports

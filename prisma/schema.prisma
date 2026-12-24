@@ -242,6 +242,7 @@ model User {
   pushSubscriptions   PushSubscription[]
   assignedProspects   Prospect[]        @relation("AssignedProspects")
   prospectActivities  ProspectActivity[]
+  prospectSamples     ProspectSample[]  @relation("ProspectSampleCreator")
   assignedInfluencers Influencer[]      @relation("AssignedInfluencers")
   influencerShipments InfluencerShipment[] @relation("InfluencerShipmentCreator")
   influencerPosts     InfluencerPost[]  @relation("InfluencerPostCreator")
@@ -1160,6 +1161,7 @@ model Prospect {
   customerId       String?         @unique
 
   activities       ProspectActivity[]
+  samples          ProspectSample[]
   mentions         SocialMention[]
   tasks            Task[]
 
@@ -1194,6 +1196,54 @@ model ProspectActivity {
 
   @@index([prospectId, createdAt])
   @@index([dueAt])
+}
+
+// -----------------------------
+// Sample tracking — cigars left with a prospect, and what came of it
+// -----------------------------
+// One row per sample drop. Logging one also writes a SAMPLE activity and a
+// follow-up task; recording the outcome closes that task. The funnel report
+// reads these to show which scouting turns into orders.
+
+enum SampleOutcome {
+  PENDING
+  ORDERED
+  DECLINED
+  NO_REPLY
+}
+
+enum SampleMethod {
+  IN_PERSON
+  SHIPPED
+}
+
+model ProspectSample {
+  id             String        @id @default(cuid())
+  prospect       Prospect      @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  prospectId     String
+
+  sentAt         DateTime      // date-only, stored as UTC midnight
+  method         SampleMethod  @default(IN_PERSON)
+  cigarCount     Int
+  contents       String?       @db.Text  // which cigars / blends were left
+  costUsd        Decimal?      @db.Decimal(10, 2)
+
+  followUpAt     DateTime?     // date-only, stored as UTC midnight
+  followUpTask   Task?         @relation(fields: [followUpTaskId], references: [id], onDelete: SetNull)
+  followUpTaskId String?       @unique
+
+  outcome        SampleOutcome @default(PENDING)
+  outcomeAt      DateTime?
+  outcomeNotes   String?       @db.Text
+
+  createdBy      User?         @relation("ProspectSampleCreator", fields: [createdById], references: [id])
+  createdById    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([prospectId, sentAt])
+  @@index([outcome, followUpAt])
+  @@index([sentAt])
 }
 
 // -----------------------------
@@ -1504,6 +1554,9 @@ model Task {
   influencerId   String?
   sale           Sale?        @relation(fields: [saleId], references: [id], onDelete: SetNull)
   saleId         String?
+
+  /// Set when this task is the follow-up for a sample drop
+  sample         ProspectSample?
 
   tags           String[]     @default([])
   assignedNotifiedAt DateTime?   // when the assignee was told about it
