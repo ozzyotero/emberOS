@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { openai, MODELS } from "@/lib/openai";
 import { brandVoiceSystemPrompt } from "./brand-voice";
+import { openAiProblem } from "./web-research";
 import { engagementOf, fmtLift, type Bucket, type PostAnalysis, type PostMetric } from "@/lib/post-performance";
 
 /**
@@ -113,9 +114,9 @@ Return STRICT JSON: {"ideas":[{"title":"","format":"Reel|Carousel|Photo","when":
     };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    if (/api key/i.test(msg)) return { ok: false, error: "OpenAI isn't configured — add OPENAI_API_KEY." };
+    const known = openAiProblem(msg);
+    if (known) return { ok: false, error: known };
     if (/timed? ?out/i.test(msg)) return { ok: false, error: "The AI took too long to answer — try again." };
-    if (/rate limit|429/i.test(msg)) return { ok: false, error: "OpenAI rate limit hit — try again in a minute." };
     return { ok: false, error: `Couldn't generate ideas: ${msg.slice(0, 160)}` };
   }
 }

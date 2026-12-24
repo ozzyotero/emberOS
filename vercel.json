@@ -13,6 +13,10 @@
     {
       "path": "/api/cron/mentions-sync",
       "schedule": "20 * * * *"
+    },
+    {
+      "path": "/api/cron/lounge-finder",
+      "schedule": "* * * * *"
     }
   ],
   "functions": {
@@ -23,6 +27,7 @@
     "src/app/api/ai/daily-intentions/route.ts": { "maxDuration": 60 },
     "src/app/api/cron/daily-reflection/route.ts": { "maxDuration": 90 },
     "src/app/api/cron/daily-jobs/route.ts": { "maxDuration": 60 },
-    "src/app/api/cron/mentions-sync/route.ts": { "maxDuration": 60 }
+    "src/app/api/cron/mentions-sync/route.ts": { "maxDuration": 60 },
+    "src/app/api/cron/lounge-finder/route.ts": { "maxDuration": 300 }
   }
 }

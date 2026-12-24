@@ -243,6 +243,7 @@ model User {
   assignedProspects   Prospect[]        @relation("AssignedProspects")
   prospectActivities  ProspectActivity[]
   prospectSamples     ProspectSample[]  @relation("ProspectSampleCreator")
+  territories         Territory[]
   assignedInfluencers Influencer[]      @relation("AssignedInfluencers")
   influencerShipments InfluencerShipment[] @relation("InfluencerShipmentCreator")
   influencerPosts     InfluencerPost[]  @relation("InfluencerPostCreator")
@@ -1585,4 +1586,115 @@ model PushSubscription {
   lastUsedAt DateTime?
 
   @@index([userId])
+}
+
+// ─────────────────────────────────────────────────────────────────
+// Lounge Finder — territories, the stored base list, found places
+// ─────────────────────────────────────────────────────────────────
+
+/// One row of the stored base list: US cigar/tobacco businesses from the
+/// Overture Maps places dataset (open licence, may be stored). Loaded by
+/// scripts/import-overture-places.py; never written by the app.
+model PlaceListing {
+  id         String   @id              // Overture GERS id
+  name       String
+  category   String?
+  street     String?
+  city       String?
+  state      String?
+  postcode   String?
+  lat        Float
+  lng        Float
+  phone      String?
+  website    String?
+  email      String?
+  instagram  String?
+  facebook   String?
+  confidence Float?
+  datasets   String[] @default([])
+  release    String
+  importedAt DateTime @default(now())
+
+  @@index([state])
+  @@index([lat, lng])
+}
+
+/// A region someone asked to search ("South Florida").
+model Territory {
+  id             String    @id @default(cuid())
+  name           String
+  query          String                // what the user typed
+  covers         String?   @db.Text    // one sentence on what the area includes
+  states         String[]  @default([])
+  minLat         Float
+  maxLat         Float
+  minLng         Float
+  maxLng         Float
+  cities         Json?                 // [{ name, state }]
+  status         String    @default("SEARCHING") // SEARCHING | READY
+  lastSearchedAt DateTime?
+  createdBy      User      @relation(fields: [createdById], references: [id])
+  createdById    String
+  candidates     TerritoryCandidate[]
+  jobs           TerritoryJob[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([createdAt])
+}
+
+/// A place found in a territory, before it becomes a prospect.
+model TerritoryCandidate {
+  id                String    @id @default(cuid())
+  territory         Territory @relation(fields: [territoryId], references: [id], onDelete: Cascade)
+  territoryId       String
+  source            String              // "listing" (base list) | "agent" (AI web research)
+  listingId         String?
+  dedupeKey         String
+  name              String
+  relevance         String              // lounge | cigar_shop | tobacco_shop
+  category          String?
+  street            String?
+  city              String?
+  state             String?
+  postcode          String?
+  lat               Float?
+  lng               Float?
+  phone             String?
+  website           String?
+  email             String?
+  instagram         String?
+  facebook          String?
+  sourceUrl         String?             // where the AI agent found it
+  note              String?   @db.Text
+  match             String    @default("NEW") // NEW | PROSPECT | CUSTOMER | REVIEW
+  matchReason       String?
+  matchedProspectId String?
+  matchedCustomerId String?
+  decision          String    @default("PENDING") // PENDING | ADDED | DISMISSED
+  prospectId        String?             // the prospect created from this find
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([territoryId, dedupeKey])
+  @@index([territoryId, decision, match])
+}
+
+/// One queued AI web search for a city in a territory (Postgres-backed queue).
+model TerritoryJob {
+  id          String    @id @default(cuid())
+  territory   Territory @relation(fields: [territoryId], references: [id], onDelete: Cascade)
+  territoryId String
+  city        String
+  state       String
+  status      String    @default("QUEUED") // QUEUED | RUNNING | DONE | FAILED
+  attempts    Int       @default(0)
+  found       Int       @default(0)
+  error       String?   @db.Text
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([territoryId])
 }

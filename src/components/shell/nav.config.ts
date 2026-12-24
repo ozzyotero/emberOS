@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  MapPinned,
   Lightbulb,
   LayoutDashboard,
   Sparkles,
@@ -120,6 +121,11 @@ export const navigation: NavSection[] = [
             label: "Samples",
             href: "/samples",
             icon: Package,
+          },
+          {
+            label: "Lounge Finder",
+            href: "/territories",
+            icon: MapPinned,
           },
           {
             label: "Analytics",
