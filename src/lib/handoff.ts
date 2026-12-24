@@ -18,6 +18,8 @@ export type StudioHandoff = {
   inspiration: string; // the original content text (caption, query, page title)
   sourceLabel: string; // "Top Instagram post · 1.4k engagement"
   suggestedType?: string; // ContentTypeKey hint
+  /** Use this as the Studio topic verbatim instead of the "in the spirit of" wrapper. */
+  topic?: string;
 };
 
 export function setStudioHandoff(payload: StudioHandoff) {

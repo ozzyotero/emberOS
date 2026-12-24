@@ -210,3 +210,39 @@ few days. Development mode is fine indefinitely for a single-account setup.
 | Inbox and lookup pages | `src/app/(app)/social/**`, `src/components/social/**` |
 | Webhook and cron routes | `src/app/api/webhooks/meta/route.ts`, `src/app/api/cron/daily-jobs/route.ts` |
 | Data | `SocialMention` in `prisma/schema.prisma` |
+
+## Post ideas (`/post-ideas`)
+
+Reads the connected account's last 50 posts with per-post insights (reach,
+views, saves, shares) and compares them to the account's own average: by
+format, by day, by time of day (US Eastern) and by hashtag. A bucket needs 3+
+posts to count and must beat the average by 10% to be called "best" — see
+`src/lib/post-performance.ts`.
+
+**Suggest posts** sends those numbers and the top/weakest captions to the
+primary model with the brand voice, and returns ideas that each cite the
+result they're built on. Numbers are cached for an hour (Refresh drops the
+cache). Needs `instagram_basic` + `instagram_manage_insights` on the token.
+
+## Instagram numbers on prospects
+
+A prospect with an Instagram handle shows followers, post count, engagement
+and days since the last post (Business/Creator accounts only), stored under
+`aiEnrichment.instagramStats`. The same numbers feed the ICP pre-score's
+"social presence" answer.
+
+## ICP pre-score
+
+`ICP pre-score N` on the prospect list (or `AI pre-score` on a prospect)
+answers the ICP checklist from public information — the business's site,
+Google/Yelp reviews, Instagram — one live web lookup per prospect.
+
+- Only criteria with evidence are answered; each answer keeps the sentence of
+  evidence it came from. Unanswered criteria score 0, so an estimate runs low
+  until a rep fills in the rest.
+- Estimates are marked (dashed badge, "AI estimate") via the reserved `_ai`
+  key in `icpAnswers`. Saving the checklist makes it the team's assessment
+  and removes the mark.
+- The AI never overwrites an assessment a rep saved, and only fills city,
+  state and Instagram when they are blank.
+- Businesses it can't find are marked so the batch doesn't retry them.

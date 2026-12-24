@@ -23,6 +23,8 @@ const INTEGRATIONS = [
   { name: "WordPress", env: ["WORDPRESS_URL", "WORDPRESS_APP_PASSWORD"] },
   { name: "Resend (task emails)", env: ["RESEND_API_KEY", "EMAIL_FROM"] },
   { name: "Web Push (task notifications)", env: ["NEXT_PUBLIC_VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"] },
+  { name: "Google Analytics 4 (auto-sync)", env: ["GOOGLE_SERVICE_ACCOUNT_JSON", "GA4_PROPERTY_ID"] },
+  { name: "Search Console (auto-sync)", env: ["GOOGLE_SERVICE_ACCOUNT_JSON", "GSC_SITE_URL"] },
   {
     name: "Meta (Instagram scouting)",
     env: ["META_ACCESS_TOKEN", "META_INSTAGRAM_BUSINESS_ID", "META_APP_SECRET", "META_WEBHOOK_VERIFY_TOKEN"],

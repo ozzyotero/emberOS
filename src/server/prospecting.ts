@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { Prisma, ProspectStage, ProspectVerdict } from "@prisma/client";
 import { n } from "@/server/sales";
+import { icpAiMeta } from "@/lib/icp";
 
 export const PROSPECTS_PAGE_SIZE = 25;
 
@@ -90,6 +91,7 @@ const LIST_SELECT = {
   aiDna: true,
   aiFirstOrderEst: true,
   icpScore: true,
+  icpAnswers: true,
   lastVisitDate: true,
   nextFollowupDate: true,
   lastContactDate: true,
@@ -114,6 +116,8 @@ export type ProspectListRow = {
   aiDna: string[];
   aiFirstOrderEst: number | null;
   icpScore: number | null;
+  /** The ICP score is an AI estimate no rep has confirmed. */
+  icpEstimated: boolean;
   lastVisitDate: string | null;
   nextFollowupDate: string | null;
   lastContactDate: string | null;
@@ -141,6 +145,7 @@ function toRow(x: ListPayload): ProspectListRow {
     aiDna: x.aiDna,
     aiFirstOrderEst: x.aiFirstOrderEst != null ? n(x.aiFirstOrderEst) : null,
     icpScore: x.icpScore,
+    icpEstimated: icpAiMeta(x.icpAnswers) != null,
     lastVisitDate: x.lastVisitDate?.toISOString() ?? null,
     nextFollowupDate: x.nextFollowupDate?.toISOString() ?? null,
     lastContactDate: x.lastContactDate?.toISOString() ?? null,

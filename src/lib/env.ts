@@ -56,6 +56,12 @@ const schema = z.object({
   YOUTUBE_CHANNEL_ID: optStr,
   YOUTUBE_OAUTH_REFRESH_TOKEN: optStr,
 
+  // Analytics auto-sync (Google service account with read access to the
+  // GA4 property and the Search Console site). JSON key, raw or base64.
+  GOOGLE_SERVICE_ACCOUNT_JSON: optStr,
+  GA4_PROPERTY_ID: optStr,
+  GSC_SITE_URL: optStr,
+
   CRON_SECRET: optStr,
   INTERNAL_API_TOKEN: optStr,
 
@@ -116,6 +122,10 @@ const raw = {
   YOUTUBE_API_KEY: process.env.YOUTUBE_API_KEY,
   YOUTUBE_CHANNEL_ID: process.env.YOUTUBE_CHANNEL_ID,
   YOUTUBE_OAUTH_REFRESH_TOKEN: process.env.YOUTUBE_OAUTH_REFRESH_TOKEN,
+
+  GOOGLE_SERVICE_ACCOUNT_JSON: process.env.GOOGLE_SERVICE_ACCOUNT_JSON,
+  GA4_PROPERTY_ID: process.env.GA4_PROPERTY_ID,
+  GSC_SITE_URL: process.env.GSC_SITE_URL,
 
 
   CRON_SECRET: process.env.CRON_SECRET,

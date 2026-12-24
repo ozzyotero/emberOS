@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Lightbulb,
   LayoutDashboard,
   Sparkles,
   Recycle,
@@ -70,6 +71,12 @@ export const navigation: NavSection[] = [
         href: "/studio",
         icon: Sparkles,
         description: "Generate captions, blogs, devotionals",
+      },
+      {
+        label: "Post Ideas",
+        href: "/post-ideas",
+        icon: Lightbulb,
+        description: "What to post next, from what's working",
       },
       {
         label: "Repurpose Engine",

@@ -33,12 +33,13 @@ import {
   type ProspectListParams,
 } from "@/server/prospecting";
 import { cn } from "@/lib/utils";
-import type { ProspectStage, ProspectVerdict } from "@prisma/client";
+import { Prisma, type ProspectStage, type ProspectVerdict } from "@prisma/client";
 
 export const metadata = { title: "Prospecting" };
 export const dynamic = "force-dynamic";
-// AI actions (analysis ~10s each, batches up to 5) need a longer budget
-export const maxDuration = 60;
+// AI actions (analysis ~10s each in batches of 5; ICP pre-score web lookups
+// in parallel batches of 4) need a longer budget
+export const maxDuration = 120;
 
 export default async function ProspectsPage({
   searchParams,
@@ -87,12 +88,15 @@ export default async function ProspectsPage({
     page: Number(sp.page) || 1,
   };
 
-  const [list, board, unanalyzedCount] = await Promise.all([
+  const [list, board, unanalyzedCount, icpUnscoredCount] = await Promise.all([
     loadProspectList(params),
     view === "board"
       ? loadProspectBoard({ q: params.q, state: params.state })
       : Promise.resolve(null),
     prisma.prospect.count({ where: { archivedAt: null, aiAnalyzedAt: null } }),
+    prisma.prospect.count({
+      where: { archivedAt: null, icpScoredAt: null, icpAnswers: { equals: Prisma.DbNull } },
+    }),
   ]);
 
   const baseQuery = {
@@ -312,6 +316,7 @@ export default async function ProspectsPage({
                 rows={list.rows}
                 isAdmin={user.role === "ADMIN"}
                 unanalyzedCount={unanalyzedCount}
+                icpUnscoredCount={icpUnscoredCount}
               />
               <div className="pt-4">
                 <Pagination

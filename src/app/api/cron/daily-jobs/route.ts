@@ -5,6 +5,7 @@ import { syncTaggedMedia } from "@/server/social/sync";
 import { generateHashtagBrief } from "@/server/social/scout";
 import { audit } from "@/server/audit";
 import { sendDueReminders } from "@/server/notifications/task-notify";
+import { syncAnalytics } from "@/server/analytics/sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +17,8 @@ export const maxDuration = 60;
  *  1) Task reminders — one push + email per assignee for due/overdue tasks.
  *  2) Today's "hashtags to watch" brief via AI web research.
  *  3) If Instagram is connected, poll media the account is tagged in.
+ *  4) Analytics auto-sync — Meta Graph (IG + FB), GA4, Search Console →
+ *     AnalyticsImport rows, replacing the weekly CSV uploads.
  */
 export async function GET(req: NextRequest) {
   const auth = req.headers.get("authorization");
@@ -42,6 +45,14 @@ export async function GET(req: NextRequest) {
     ? await syncTaggedMedia()
     : ({ ok: true, skipped: "instagram not configured" } as const);
 
-  await audit("cron.daily_jobs", { diff: { reminders, brief, sync } });
-  return Response.json({ ok: true, reminders, brief, sync });
+  let analytics: unknown;
+  try {
+    const a = await syncAnalytics();
+    analytics = a.ran ? a.outcomes : { skipped: "no analytics source configured" };
+  } catch (e) {
+    analytics = { error: e instanceof Error ? e.message : String(e) };
+  }
+
+  await audit("cron.daily_jobs", { diff: { reminders, brief, sync, analytics } });
+  return Response.json({ ok: true, reminders, brief, sync, analytics });
 }

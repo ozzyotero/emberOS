@@ -32,7 +32,10 @@ import { loadProspectSamples } from "@/server/samples";
 import { requireUser } from "@/server/auth";
 import { n } from "@/server/sales";
 import type { ProspectBriefing } from "@/server/ai/prospecting";
-import type { IcpAnswers } from "@/lib/icp";
+import { cleanIcpAnswers, icpAiMeta } from "@/lib/icp";
+import { readIgStats } from "@/lib/prospect-instagram";
+import { ProspectInstagramStats } from "@/components/prospects/prospect-instagram-stats";
+import { instagramConfigured } from "@/server/integrations/meta";
 
 export const metadata = { title: "Prospect" };
 export const dynamic = "force-dynamic";
@@ -69,7 +72,9 @@ export default async function ProspectDetailPage({
   const samples = await loadProspectSamples(p.id);
 
   const briefing = (p.aiBriefing ?? null) as ProspectBriefing | null;
-  const icpAnswers = (p.icpAnswers ?? {}) as IcpAnswers;
+  const icpAnswers = cleanIcpAnswers(p.icpAnswers);
+  const icpAi = icpAiMeta(p.icpAnswers);
+  const igStats = readIgStats(p.aiEnrichment);
   const icpDetails: IcpDetails = {
     currentBrands: p.currentBrands ?? "",
     humidorSize: p.humidorSize ?? "",
@@ -116,7 +121,7 @@ export default async function ProspectDetailPage({
                 <h1 className="font-display text-2xl text-ivory truncate">
                   {p.businessName}
                 </h1>
-                {p.icpScore != null && <IcpScoreBadge score={p.icpScore} showRating />}
+                {p.icpScore != null && <IcpScoreBadge score={p.icpScore} showRating estimated={icpAi != null} />}
                 <VerdictBadge verdict={p.aiVerdict} />
                 {p.aiPriority && (
                   <Badge
@@ -169,6 +174,10 @@ export default async function ProspectDetailPage({
             initialAnswers={icpAnswers}
             initialDetails={icpDetails}
             scoredAt={p.icpScoredAt?.toISOString() ?? null}
+            aiMeta={icpAi}
+            canPrescore={icpAi != null || Object.keys(icpAnswers).length === 0}
+            // Remount when a new estimate lands so the checklist shows it.
+            key={icpAi?.at ?? "rep"}
           />
 
           {briefing ? (
@@ -281,6 +290,9 @@ export default async function ProspectDetailPage({
                   "—"
                 )}
               </Info>
+              {p.instagram && instagramConfigured() && (
+                <ProspectInstagramStats prospectId={p.id} stats={igStats} />
+              )}
               {p.businessHours && (
                 <div className="text-xs text-muted-foreground pt-1">{p.businessHours}</div>
               )}

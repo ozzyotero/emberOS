@@ -89,7 +89,8 @@ export function StudioClient({ templates }: { templates: Template[] }) {
     const h = consumeStudioHandoff();
     if (!h) return;
     setTopic(
-      `Write in the spirit of this proven piece — keep its tone and theme, but make it fresh:\n\n"${h.inspiration}"`,
+      h.topic ??
+        `Write in the spirit of this proven piece — keep its tone and theme, but make it fresh:\n\n"${h.inspiration}"`,
     );
     setInspiredBy(h.sourceLabel);
     if (h.suggestedType) setType(h.suggestedType as ContentTypeKey);
