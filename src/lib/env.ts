@@ -63,6 +63,10 @@ const schema = z.object({
   GSC_SITE_URL: optStr,
 
   CRON_SECRET: optStr,
+
+  // Lounge Finder: each AI city search is a paid web-research call.
+  LOUNGE_FINDER_MONTHLY_AGENT_CAP: z.coerce.number().int().min(0).default(150),
+  LOUNGE_FINDER_CITIES_PER_TERRITORY: z.coerce.number().int().min(0).max(40).default(8),
   INTERNAL_API_TOKEN: optStr,
 
   // Notifications — task assignment + due reminders
@@ -129,6 +133,8 @@ const raw = {
 
 
   CRON_SECRET: process.env.CRON_SECRET,
+  LOUNGE_FINDER_MONTHLY_AGENT_CAP: process.env.LOUNGE_FINDER_MONTHLY_AGENT_CAP || undefined,
+  LOUNGE_FINDER_CITIES_PER_TERRITORY: process.env.LOUNGE_FINDER_CITIES_PER_TERRITORY || undefined,
   INTERNAL_API_TOKEN: process.env.INTERNAL_API_TOKEN,
 
   RESEND_API_KEY: process.env.RESEND_API_KEY,

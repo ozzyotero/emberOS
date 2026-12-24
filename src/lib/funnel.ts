@@ -80,6 +80,7 @@ function add(c: FunnelCounts, p: FunnelProspect) {
 export function sourceOf(tags: string[]): string {
   const t = new Set(tags.map((x) => x.toLowerCase()));
   if (t.has("ai-scout")) return "AI scout";
+  if (t.has("lounge-finder")) return "Lounge Finder";
   if (t.has("instagram-mention") || t.has("instagram-lookup")) return "Instagram";
   if (t.has("screenshot")) return "Screenshot scan";
   return "Manual / import";

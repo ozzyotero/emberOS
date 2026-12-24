@@ -50,11 +50,25 @@ export async function webResearchJson(
   return { raw: parseModelJson(text), model };
 }
 
+/**
+ * Account-level OpenAI failures, in plain words — or null if it's something
+ * else. "Out of credits" comes back as HTTP 429, the same status as a rate
+ * limit, so it has to be checked first: waiting a minute will not fix it.
+ */
+export function openAiProblem(msg: string): string | null {
+  if (/api[ _]key/i.test(msg)) return "OpenAI isn't configured — add OPENAI_API_KEY.";
+  if (/no credits|credit_balance|insufficient_quota|exceeded your current quota|billing/i.test(msg)) {
+    return "The OpenAI account is out of credits — add credits at platform.openai.com (Settings → Billing).";
+  }
+  if (/rate limit|429/i.test(msg)) return "OpenAI rate limit hit — try again in a minute.";
+  return null;
+}
+
 /** Turn a raw SDK error into something a salesperson can act on. */
 export function webResearchError(e: unknown, what = "Search"): string {
   const msg = e instanceof Error ? e.message : String(e);
-  if (/api key/i.test(msg)) return "OpenAI isn't configured — add OPENAI_API_KEY.";
-  if (/rate limit|429/i.test(msg)) return "OpenAI rate limit hit — try again in a minute.";
+  const known = openAiProblem(msg);
+  if (known) return known;
   if (/model.*(not found|does not exist|not supported)|web_search|reasoning/i.test(msg)) {
     return `The configured OpenAI model can't do web research (${MODELS.scout()} / ${MODELS.lookup()}). Check OPENAI_MODEL_SCOUT and OPENAI_MODEL_LOOKUP.`;
   }
