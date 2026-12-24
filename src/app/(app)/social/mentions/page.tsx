@@ -143,7 +143,7 @@ export default async function MentionsInboxPage({
               <p className="text-sm text-muted-foreground">
                 {status === "NEW"
                   ? configured
-                    ? "Nothing new. Tags arrive on the daily sync or with Sync now; caption and comment mentions arrive instantly by webhook."
+                    ? "Nothing new. Posts that tag you are checked every hour (or hit Sync now). A caption or comment that only @mentions you can't be listed by Instagram — use Capture for those."
                     : "Nothing captured yet. Next time someone tags Heaven's Leaf, hit Capture and paste the link or a screenshot."
                   : "No mentions match this filter."}
               </p>

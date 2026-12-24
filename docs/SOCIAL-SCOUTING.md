@@ -153,7 +153,15 @@ Redeploy. `/settings` shows **Meta (Instagram scouting)** as Connected, and
 `/social/lookup` starts working immediately. Tags appear after the first
 **Sync now**.
 
-### 6. Subscribe the webhook (caption + comment mentions)
+### 6. Subscribe the webhook (caption + comment mentions) — optional
+
+**You can skip this.** Without the webhook, `/api/cron/mentions-sync` polls
+the posts that tag the account every hour, which works while the Meta app is
+in Development mode. What polling cannot see is a caption or comment that
+only @mentions the account without tagging it: Instagram has no endpoint
+that lists those, it only announces them by webhook, and webhooks are only
+delivered once the app is switched to Live mode. Until then, use
+`/social/capture` for those.
 
 1. App dashboard → **Webhooks** (left menu) → choose **Instagram** from the
    object dropdown → **Subscribe to this object**.
@@ -163,7 +171,7 @@ Redeploy. `/settings` shows **Meta (Instagram scouting)** as Connected, and
 3. In the field list, subscribe to **mentions**.
 4. Make sure the Instagram account is subscribed to the app:
    ```
-   curl -X POST "https://graph.facebook.com/v21.0/PAGE_ID/subscribed_apps?subscribed_fields=feed&access_token=META_ACCESS_TOKEN"
+   curl -X POST "https://graph.facebook.com/v26.0/PAGE_ID/subscribed_apps?subscribed_fields=feed&access_token=META_ACCESS_TOKEN"
    ```
 5. Test from another account: post a story or caption with @heavensleaf.
    It should appear in `/social/mentions` within seconds.
