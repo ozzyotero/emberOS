@@ -26,7 +26,9 @@ import {
   ProspectActivityClient,
   type ActivityRow,
 } from "@/components/prospects/prospect-activity-client";
+import { ProspectSamplesCard } from "@/components/samples/prospect-samples-card";
 import { prisma } from "@/lib/prisma";
+import { loadProspectSamples } from "@/server/samples";
 import { requireUser } from "@/server/auth";
 import { n } from "@/server/sales";
 import type { ProspectBriefing } from "@/server/ai/prospecting";
@@ -64,6 +66,7 @@ export default async function ProspectDetailPage({
     },
   });
   if (!p) notFound();
+  const samples = await loadProspectSamples(p.id);
 
   const briefing = (p.aiBriefing ?? null) as ProspectBriefing | null;
   const icpAnswers = (p.icpAnswers ?? {}) as IcpAnswers;
@@ -228,6 +231,15 @@ export default async function ProspectDetailPage({
               </CardContent>
             </Card>
           )}
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Samples</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ProspectSamplesCard prospectId={p.id} samples={samples} />
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader>

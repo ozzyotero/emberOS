@@ -110,6 +110,11 @@ export const navigation: NavSection[] = [
             icon: Target,
           },
           {
+            label: "Samples",
+            href: "/samples",
+            icon: Package,
+          },
+          {
             label: "Analytics",
             href: "/crm/analytics",
             icon: LineChart,
