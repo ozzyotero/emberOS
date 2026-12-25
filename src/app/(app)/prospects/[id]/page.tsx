@@ -36,6 +36,8 @@ import { cleanIcpAnswers, icpAiMeta } from "@/lib/icp";
 import { readIgStats } from "@/lib/prospect-instagram";
 import { ProspectInstagramStats } from "@/components/prospects/prospect-instagram-stats";
 import { instagramConfigured } from "@/server/integrations/meta";
+import { OutreachCard } from "@/components/outreach/outreach-card";
+import { instagramProfileUrl, isDoNotContact, recipientEmail } from "@/lib/outreach/draft";
 
 export const metadata = { title: "Prospect" };
 export const dynamic = "force-dynamic";
@@ -178,6 +180,13 @@ export default async function ProspectDetailPage({
             canPrescore={icpAi != null || Object.keys(icpAnswers).length === 0}
             // Remount when a new estimate lands so the checklist shows it.
             key={icpAi?.at ?? "rep"}
+          />
+
+          <OutreachCard
+            prospectId={p.id}
+            email={recipientEmail(p)}
+            instagramUrl={instagramProfileUrl(p.instagram)}
+            doNotContact={isDoNotContact(p.tags)}
           />
 
           {briefing ? (

@@ -254,3 +254,21 @@ Google/Yelp reviews, Instagram — one live web lookup per prospect.
 - The AI never overwrites an assessment a rep saved, and only fills city,
   state and Instagram when they are blank.
 - Businesses it can't find are marked so the batch doesn't retry them.
+
+## Reach out (first message drafts)
+
+The **Reach out** card on a prospect's page writes a first email or Instagram
+DM. EmberOS never sends it: for email it opens your own mail app with the
+draft filled in, for Instagram it copies the text and opens their profile.
+"I sent it" logs the exact text on the prospect and moves a new lead to
+Contacted.
+
+- Brand facts (offer, prices, sign-off, mailing address) live in
+  `src/lib/outreach/brand.ts`. Drafts use only those and what is on the
+  prospect's record. Change a price there, not in a prompt.
+- The sign-off, mailing address and opt-out line are added by code, not by
+  the AI. An email can't be logged as sent with either removed.
+- Prices appear only when "Include wholesale pricing" is ticked.
+- **Do not contact** tags the prospect `do-not-contact` and blocks drafting on
+  every channel until it is undone.
+- A draft with wording that reads like a health claim is thrown away.
