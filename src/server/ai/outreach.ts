@@ -31,11 +31,13 @@ export type OutreachDraft = { subject: string; body: string };
 const CHANNEL_RULES: Record<OutreachChannel, string> = {
   email: `This is a first email to a cigar retailer.
 - "subject": plain and truthful, under 60 characters, says what the email is about. No clickbait, no "Re:", no all caps.
-- "body": 90 to 150 words, short paragraphs separated by a blank line. Open with a greeting.
+- "body": 110 to 170 words, short paragraphs separated by a blank line. Open with a greeting.
+- Name the line (El Cuñado) and tell them about the three cigars in a sentence or two, the way you'd describe them to a friend across the counter. Not a list.
 - End with one easy question about sending the Duo Pack. One ask only.`,
   instagram: `This is a first Instagram direct message to a cigar retailer.
 - "subject": empty string.
-- "body": 45 to 90 words, at most ${INSTAGRAM_DM_LIMIT - 200} characters, two or three short paragraphs. Reads like a person typing on a phone.
+- "body": 50 to 100 words, at most ${INSTAGRAM_DM_LIMIT - 200} characters, two or three short paragraphs. Reads like a person typing on a phone.
+- Name the line (El Cuñado) and say one true thing about it in passing. Do not run through all three cigars.
 - No hashtags, no links, at most one emoji and only if it fits.
 - End with one easy question about sending the Duo Pack. One ask only.`,
 };
@@ -55,6 +57,7 @@ ${CHANNEL_RULES[input.channel]}
 
 FACT RULES (these override everything else):
 - Use ONLY the facts under "OUR FACTS" and "THEIR FACTS". If a fact isn't there, leave it out. Do not fill gaps.
+- Talk about the cigars from the sender's own experience ("we've had a great reception at..."). Use only the descriptions and tasting notes in OUR FACTS. Never invent a testimonial, a quote, an award, a rating or a sales figure.
 - Never invent a compliment, a visit, a mutual friend, a post you saw, an event, a review, or a detail about their shop.
 - Only say we looked at their website or Instagram if THEIR FACTS says we have, and do not describe what was on it beyond what THEIR FACTS states.
 - Greet the contact by first name only if THEIR FACTS names one. Otherwise greet the business ("Hey <business name> team").

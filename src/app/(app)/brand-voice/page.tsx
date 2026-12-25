@@ -7,7 +7,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Heart, MessageSquare, Quote, ShieldAlert, Sparkles } from "lucide-react";
+import { Flame, Heart, MessageSquare, Quote, ShieldAlert, Sparkles } from "lucide-react";
 import { HEAVENS_LEAF_VOICE } from "@/server/ai/brand-voice";
 
 export const metadata = { title: "Brand Voice" };
@@ -32,6 +32,44 @@ export default function BrandVoicePage() {
           <p className="font-display italic text-lg text-ivory leading-relaxed">
             {v.identity}
           </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Flame className="h-4 w-4 text-ember-300" /> The Cigars
+          </CardTitle>
+          <CardDescription>
+            {v.cigars.line.name}. {v.cigars.line.madeBy} All three in a {v.cigars.line.size}.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid md:grid-cols-3 gap-4">
+            {v.cigars.line.cigars.map((c) => (
+              <div key={c.name} className="rounded-md border border-white/[0.06] bg-ink-900/40 p-4 space-y-1.5">
+                <div className="font-display text-base text-ivory">{c.name}</div>
+                <p className="text-sm text-ivory/90">{c.character}</p>
+                {c.notes && <p className="text-xs text-muted-foreground">{c.notes}</p>}
+              </div>
+            ))}
+          </div>
+          <p className="text-sm text-ivory/90 border-l-2 border-ember-500/40 pl-3">
+            {v.cigars.line.reception}
+          </p>
+          <div>
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2">
+              How we talk about them
+            </div>
+            <ul className="space-y-2">
+              {v.cigars.howToTalk.map((r) => (
+                <li key={r} className="text-sm text-ivory/90 flex gap-2 items-start">
+                  <span className="text-ember-300/70 mt-0.5">·</span>
+                  {r}
+                </li>
+              ))}
+            </ul>
+          </div>
         </CardContent>
       </Card>
 
