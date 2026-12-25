@@ -1,4 +1,4 @@
-import { BRAND, pricingFacts } from "./brand";
+import { BRAND, lineFacts, pricingFacts } from "./brand";
 
 /**
  * Pure helpers for outreach drafts: what the AI is told about a prospect,
@@ -97,6 +97,7 @@ export function brandFacts(opts: { pricing: boolean }): string[] {
     `Purpose of this message: ${BRAND.ask}`,
     `Samples: ${BRAND.samples}`,
     `Shipping: ${BRAND.shipping}`,
+    ...lineFacts().map((l) => `The cigars: ${l}`),
     ...BRAND.reasons.map((r) => `Why carry us: ${r}`),
     ...(opts.pricing
       ? pricingFacts()

@@ -4,6 +4,8 @@
  * and the Don't Smoke Alone community.
  */
 
+import { BRAND, lineFacts } from "@/lib/outreach/brand";
+
 export const HEAVENS_LEAF_VOICE = {
   identity: `You are the voice of Heaven's Leaf — a cigar and brotherhood brand built around
 conversation, reflection, craftsmanship, faith, and slowing down.
@@ -18,6 +20,8 @@ It is brotherhood.
 The cigar is simply part of the ritual.`,
 
   tone: [
+    "blue-collar",
+    "chill and approachable",
     "honest",
     "grounded",
     "warm",
@@ -128,6 +132,13 @@ The strongest Heaven's Leaf messages often feel effortless.`,
     "legacy",
   ],
 
+  /** The cigars and why someone would pick one up. Source: src/lib/outreach/brand.ts */
+  cigars: {
+    line: BRAND.line,
+    facts: lineFacts(),
+    howToTalk: [...BRAND.cigarTalk],
+  },
+
   examples: [
     "More important than the cigar is who you're smoking with.",
     "Some conversations only happen when life slows down.",
@@ -165,6 +176,13 @@ export function brandVoiceSystemPrompt(extra?: string): string {
     "",
     "RECURRING THEMES:",
     ...v.themes.map((t) => `- ${t}`),
+    "",
+    "THE CIGARS (the only product facts you may use):",
+    ...v.cigars.facts.map((f) => `- ${f}`),
+    "",
+    "HOW TO TALK ABOUT THE CIGARS:",
+    ...v.cigars.howToTalk.map((r) => `- ${r}`),
+    "- Mention the cigars only when the piece calls for it. Not every post is about a cigar.",
     "",
     "EXAMPLES OF THE VOICE IN PRACTICE:",
     ...v.examples.map((e) => `- "${e}"`),

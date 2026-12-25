@@ -39,11 +39,45 @@ export const BRAND = {
 
   shipping: "Anywhere in the United States.",
 
+  /** The cigars themselves. Described in the founders' own words. */
+  line: {
+    name: "El Cuñado",
+    madeBy:
+      "Handcrafted in Nicaragua by master blender Gabriel Castillo, who brings 28 years of experience.",
+    size: "6 × 52 Toro",
+    cigars: [
+      {
+        name: "El Cuñado Maduro",
+        character: "A very approachable Maduro, full of flavor without being harsh.",
+        notes: "Espresso, dark chocolate and a subtle citrus sweetness.",
+      },
+      {
+        name: "El Cuñado Habano",
+        character: "An absolute killer. Flavorful, balanced and full of character.",
+        notes: null,
+      },
+      {
+        name: "El Cuñado Connecticut",
+        character: "Smooth with attitude. A flavorful Connecticut with personality and character.",
+        notes: null,
+      },
+    ],
+    reception:
+      "From our experience, El Cuñado has had a fantastic reception in cigar lounges across South Florida, including Sabor Havana Cigar Lounge and The Burnt Leaf.",
+  },
+
   reasons: [
-    "Handmade in Nicaragua by master blender Gabriel Castillo, who has 28 years of experience.",
-    "The cigars have been selling well at the shops that carry them, with a good margin for the retailer.",
-    "Carried by South Florida retailers including Sabor Havana Cigar Lounge and The Burnt Leaf.",
+    "There is a good margin in it for the retailer.",
     "We back our retailers and build long-term relationships through community and our Don't Smoke Alone initiative.",
+  ],
+
+  /** How to talk about the cigars, in any channel. */
+  cigarTalk: [
+    "When talking about the cigars, be anecdotal and conversational.",
+    "Speak from the founders' own experience with the cigars and with the lounges that carry them.",
+    "Never sound like a product catalog or a spec sheet.",
+    "Never invent a testimonial, a customer quote, a rating, an award or a sales figure.",
+    "Use only the tasting notes on file. Do not add flavors that aren't listed.",
   ],
 
   voice:
@@ -76,5 +110,16 @@ export function pricingFacts(): string[] {
     `Wholesale: ${usd(w.perCigar)} per cigar, ${usd(w.boxOf10)} per box of 10.`,
     `Suggested retail: ${usd(w.suggestedRetailPerCigar)} per cigar, which is a ${retailMarginPct()}% gross margin for the retailer.`,
     `Minimum opening order: ${usd(w.minimumOpeningOrder)}.`,
+  ];
+}
+
+/** The cigar line, one fact per line, for any prompt that needs to know the products. */
+export function lineFacts(): string[] {
+  const l = BRAND.line;
+  return [
+    `Our signature line: ${l.name}. ${l.madeBy}`,
+    `Three cigars in the line, all in a ${l.size}:`,
+    ...l.cigars.map((c) => `${c.name}: ${c.character}${c.notes ? ` Notes: ${c.notes}` : ""}`),
+    l.reception,
   ];
 }

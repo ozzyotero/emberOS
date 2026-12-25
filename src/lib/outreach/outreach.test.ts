@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BRAND, pricingFacts, retailMarginPct } from "./brand";
+import { BRAND, lineFacts, pricingFacts, retailMarginPct } from "./brand";
 import {
   OPT_OUT_LINE,
   assembleMessage,
@@ -30,6 +30,14 @@ describe("brand facts", () => {
     for (const line of pricingFacts()) expect(on).toContain(line);
     expect(on).toContain("$6.80");
     expect(on).toContain("$300");
+  });
+  it("describes the El Cuñado line in every draft's facts", () => {
+    const facts = brandFacts({ pricing: false }).join("\n");
+    for (const c of BRAND.line.cigars) expect(facts).toContain(c.name);
+    expect(facts).toContain("6 × 52 Toro");
+    expect(facts).toContain("Espresso, dark chocolate");
+    expect(facts).toContain("Sabor Havana");
+    expect(lineFacts()).toHaveLength(6);
   });
   it("never hands the model a brand fact that would trip the health-claim check", () => {
     expect(hasHealthClaim(brandFacts({ pricing: true }).join("\n"))).toBe(false);
