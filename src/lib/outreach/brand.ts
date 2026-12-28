@@ -50,17 +50,30 @@ export const BRAND = {
         name: "El Cuñado Maduro",
         character: "A very approachable Maduro, full of flavor without being harsh.",
         notes: "Espresso, dark chocolate and a subtle citrus sweetness.",
+        whoFor:
+          "The Maduro for the customer who likes a dark, rich cigar, and the one to hand somebody who thinks Maduros are too much for them.",
       },
       {
         name: "El Cuñado Habano",
         character: "An absolute killer. Flavorful, balanced and full of character.",
         notes: null,
+        whoFor:
+          "The one the founders reach for first. Balanced enough to be a regular's everyday cigar, with enough character that they remember it.",
       },
       {
         name: "El Cuñado Connecticut",
         character: "Smooth with attitude. A flavorful Connecticut with personality and character.",
         notes: null,
+        whoFor:
+          "For the customer who wants a smooth cigar but finds most Connecticuts bland.",
       },
+    ],
+    /** Why the line makes sense on a lounge's shelf. Drawn from the facts above, nothing more. */
+    whyItWorks: [
+      "Three wrappers, Connecticut, Habano and Maduro, so there is one for whoever walks up to the humidor, whatever they usually smoke.",
+      "One size across the line, a 6 × 52 Toro, so it is three facings and easy to stock and reorder.",
+      "Each one has flavor and character without being harsh, so it suits a first-timer in the lounge as well as a regular.",
+      "It is a small brand, made by a blender with 28 years behind him and sold by the founders themselves, not a rep reading from a catalog.",
     ],
     reception:
       "From our experience, El Cuñado has had a fantastic reception in cigar lounges across South Florida, including Sabor Havana Cigar Lounge and The Burnt Leaf.",
@@ -119,7 +132,10 @@ export function lineFacts(): string[] {
   return [
     `Our signature line: ${l.name}. ${l.madeBy}`,
     `Three cigars in the line, all in a ${l.size}:`,
-    ...l.cigars.map((c) => `${c.name}: ${c.character}${c.notes ? ` Notes: ${c.notes}` : ""}`),
+    ...l.cigars.map(
+      (c) => `${c.name}: ${c.character}${c.notes ? ` Notes: ${c.notes}` : ""} Who it's for: ${c.whoFor}`,
+    ),
+    ...l.whyItWorks.map((w) => `Why it works in a lounge: ${w}`),
     l.reception,
   ];
 }

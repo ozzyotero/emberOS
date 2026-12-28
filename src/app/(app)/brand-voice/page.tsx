@@ -51,8 +51,22 @@ export default function BrandVoicePage() {
                 <div className="font-display text-base text-ivory">{c.name}</div>
                 <p className="text-sm text-ivory/90">{c.character}</p>
                 {c.notes && <p className="text-xs text-muted-foreground">{c.notes}</p>}
+                <p className="text-xs text-ember-200">{c.whoFor}</p>
               </div>
             ))}
+          </div>
+          <div>
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2">
+              Why a lounge would carry it
+            </div>
+            <ul className="space-y-2">
+              {v.cigars.line.whyItWorks.map((w) => (
+                <li key={w} className="text-sm text-ivory/90 flex gap-2 items-start">
+                  <span className="text-ember-300/70 mt-0.5">·</span>
+                  {w}
+                </li>
+              ))}
+            </ul>
           </div>
           <p className="text-sm text-ivory/90 border-l-2 border-ember-500/40 pl-3">
             {v.cigars.line.reception}

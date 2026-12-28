@@ -37,7 +37,8 @@ describe("brand facts", () => {
     expect(facts).toContain("6 × 52 Toro");
     expect(facts).toContain("Espresso, dark chocolate");
     expect(facts).toContain("Sabor Havana");
-    expect(lineFacts()).toHaveLength(6);
+    expect(lineFacts()).toHaveLength(6 + BRAND.line.whyItWorks.length);
+    for (const c of BRAND.line.cigars) expect(facts).toContain(c.whoFor);
   });
   it("never hands the model a brand fact that would trip the health-claim check", () => {
     expect(hasHealthClaim(brandFacts({ pricing: true }).join("\n"))).toBe(false);
