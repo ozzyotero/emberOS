@@ -35,9 +35,15 @@ describe("brand facts", () => {
     const facts = brandFacts({ pricing: false }).join("\n");
     for (const c of BRAND.line.cigars) expect(facts).toContain(c.name);
     expect(facts).toContain("6 × 52 Toro");
-    expect(facts).toContain("Espresso, dark chocolate");
+    expect(facts).toContain("Spice, cedar");
     expect(facts).toContain("Sabor Havana");
-    expect(lineFacts()).toHaveLength(6);
+    expect(lineFacts()).toHaveLength(7 + BRAND.line.whyItWorks.length);
+    for (const c of BRAND.line.cigars) {
+      expect(facts).toContain(c.tagline);
+      expect(facts).toContain(c.notes);
+      expect(facts).toContain(c.strength);
+    }
+    for (const c of BRAND.line.cigars) expect(facts).toContain(c.whoFor);
   });
   it("never hands the model a brand fact that would trip the health-claim check", () => {
     expect(hasHealthClaim(brandFacts({ pricing: true }).join("\n"))).toBe(false);

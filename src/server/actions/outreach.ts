@@ -26,7 +26,7 @@ const DraftInput = z.object({
   channel: z.enum(OUTREACH_CHANNELS),
   language: z.enum(OUTREACH_LANGUAGES).default("en"),
   pricing: z.boolean().default(false),
-  note: z.string().max(400).optional().nullable(),
+  note: z.string().max(600).optional().nullable(),
 });
 
 const BLOCKED = "This prospect is marked Do not contact, so no message can be drafted or logged.";

@@ -182,15 +182,20 @@ export function OutreachCard({
               <>
                 <div className="space-y-1.5">
                   <Label htmlFor="outreach-note" className="text-xs text-muted-foreground">
-                    Anything true you want mentioned (optional)
+                    Your note for this message (optional)
                   </Label>
-                  <Input
+                  <Textarea
                     id="outreach-note"
                     value={note}
-                    maxLength={400}
+                    maxLength={600}
+                    rows={3}
+                    className="min-h-0"
                     onChange={(e) => setNote(e.target.value)}
-                    placeholder="e.g. We met at the Miami cigar festival"
+                    placeholder="e.g. I stopped by last month and met the owner but didn't have samples on me. Ask when is a good day to drop them off."
                   />
+                  <p className="text-[10px] text-muted-foreground">
+                    The message is built around this: how you know them, what happened, what you want to ask.
+                  </p>
                 </div>
 
                 <div className="flex items-center gap-x-5 gap-y-2 flex-wrap text-xs text-ivory/90">

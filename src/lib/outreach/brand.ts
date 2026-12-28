@@ -45,22 +45,49 @@ export const BRAND = {
     madeBy:
       "Handcrafted in Nicaragua by master blender Gabriel Castillo, who brings 28 years of experience.",
     size: "6 × 52 Toro",
+    blend: "Nicaraguan binder and Nicaraguan long-filler in all three. Country of origin: Nicaragua.",
     cigars: [
       {
-        name: "El Cuñado Maduro",
-        character: "A very approachable Maduro, full of flavor without being harsh.",
-        notes: "Espresso, dark chocolate and a subtle citrus sweetness.",
+        name: "El Cuñado Connecticut",
+        /** How we always refer to it. */
+        tagline: "Smooth with attitude",
+        character:
+          "The morning companion. A golden Connecticut Shade wrapper gives a creamy, mellow draw. A flavorful Connecticut with personality and character.",
+        wrapper: "Connecticut Shade",
+        strength: "Smooth and mellow (2 of 5)",
+        notes: "Cream, light pepper and a clean finish.",
+        whoFor:
+          "The cigar for coffee and easy starts, and for the customer who wants a smooth cigar but finds most Connecticuts bland.",
       },
       {
         name: "El Cuñado Habano",
-        character: "An absolute killer. Flavorful, balanced and full of character.",
-        notes: null,
+        tagline: "An explosion of flavor",
+        character:
+          "The everyday pleasure. A reddish-brown Habano wrapper delivers balanced spice and cedar with a subtle sweetness. The blend most often passed around the circle.",
+        wrapper: "Habano",
+        strength: "Medium body (3 of 5)",
+        notes: "Spice, cedar and a subtle sweetness.",
+        whoFor:
+          "Balanced enough to be a regular's everyday cigar, with enough flavor that they remember it. The one that gets shared most.",
       },
       {
-        name: "El Cuñado Connecticut",
-        character: "Smooth with attitude. A flavorful Connecticut with personality and character.",
-        notes: null,
+        name: "El Cuñado Maduro",
+        tagline: "A very approachable Maduro, not harsh at all",
+        character:
+          "Our boldest expression. A dark, oily Nicaraguan Maduro wrapper over long-fillers from Estelí and Condega. Full of flavor without any harshness.",
+        wrapper: "Nicaraguan Maduro",
+        strength: "Full body (4 of 5)",
+        notes: "Cocoa and dark chocolate, espresso, aged oak and a subtle citrus sweetness.",
+        whoFor:
+          "For the customer who likes a dark, rich cigar, and the one to hand somebody who thinks Maduros are too much for them.",
       },
+    ],
+    /** Why the line makes sense on a lounge's shelf. Drawn from the facts above, nothing more. */
+    whyItWorks: [
+      "Three wrappers and three strengths, a mellow Connecticut, a medium Habano and a full-bodied Maduro, so there is one for whoever walks up to the humidor, whatever they usually smoke.",
+      "One size across the line, a 6 × 52 Toro, so it is three facings and easy to stock and reorder.",
+      "Each one has flavor and character without being harsh, so it suits a first-timer in the lounge as well as a regular.",
+      "It is a small brand, made by a blender with 28 years behind him and sold by the founders themselves, not a rep reading from a catalog.",
     ],
     reception:
       "From our experience, El Cuñado has had a fantastic reception in cigar lounges across South Florida, including Sabor Havana Cigar Lounge and The Burnt Leaf.",
@@ -78,6 +105,7 @@ export const BRAND = {
     "Never sound like a product catalog or a spec sheet.",
     "Never invent a testimonial, a customer quote, a rating, an award or a sales figure.",
     "Use only the tasting notes on file. Do not add flavors that aren't listed.",
+    'Refer to each cigar the way we do: the Connecticut is "smooth with attitude", the Maduro is "a very approachable Maduro, not harsh at all", the Habano is "an explosion of flavor".',
   ],
 
   voice:
@@ -119,7 +147,12 @@ export function lineFacts(): string[] {
   return [
     `Our signature line: ${l.name}. ${l.madeBy}`,
     `Three cigars in the line, all in a ${l.size}:`,
-    ...l.cigars.map((c) => `${c.name}: ${c.character}${c.notes ? ` Notes: ${c.notes}` : ""}`),
+    l.blend,
+    ...l.cigars.map(
+      (c) =>
+        `${c.name}. We call it: "${c.tagline}". ${c.character} Wrapper: ${c.wrapper}. Strength: ${c.strength}. Tasting notes: ${c.notes} Who it's for: ${c.whoFor}`,
+    ),
+    ...l.whyItWorks.map((w) => `Why it works in a lounge: ${w}`),
     l.reception,
   ];
 }
