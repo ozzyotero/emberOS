@@ -41,7 +41,7 @@ export default function BrandVoicePage() {
             <Flame className="h-4 w-4 text-ember-300" /> The Cigars
           </CardTitle>
           <CardDescription>
-            {v.cigars.line.name}. {v.cigars.line.madeBy} All three in a {v.cigars.line.size}.
+            {v.cigars.line.name}. {v.cigars.line.madeBy} All three in a {v.cigars.line.size}. {v.cigars.line.blend}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -49,9 +49,13 @@ export default function BrandVoicePage() {
             {v.cigars.line.cigars.map((c) => (
               <div key={c.name} className="rounded-md border border-white/[0.06] bg-ink-900/40 p-4 space-y-1.5">
                 <div className="font-display text-base text-ivory">{c.name}</div>
+                <p className="font-display italic text-sm text-ember-200">"{c.tagline}"</p>
                 <p className="text-sm text-ivory/90">{c.character}</p>
-                {c.notes && <p className="text-xs text-muted-foreground">{c.notes}</p>}
-                <p className="text-xs text-ember-200">{c.whoFor}</p>
+                <p className="text-xs text-muted-foreground">
+                  {c.wrapper} wrapper · {c.strength}
+                </p>
+                <p className="text-xs text-muted-foreground">Notes: {c.notes}</p>
+                <p className="text-xs text-ivory/80">{c.whoFor}</p>
               </div>
             ))}
           </div>
