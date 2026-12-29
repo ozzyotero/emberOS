@@ -1,4 +1,5 @@
-import { BRAND, lineFacts, pricingFacts } from "./brand";
+import { BRAND, lineFacts } from "./brand";
+import { DEFAULT_PRICE_LIST, priceListFacts, type PriceList } from "./price-list";
 
 /**
  * Pure helpers for outreach drafts: what the AI is told about a prospect,
@@ -89,7 +90,7 @@ export function prospectFacts(p: OutreachProspect): string[] {
 }
 
 /** Brand facts for the prompt. Pricing only when the rep asked for it. */
-export function brandFacts(opts: { pricing: boolean }): string[] {
+export function brandFacts(opts: { pricing: boolean; priceList?: PriceList }): string[] {
   return [
     `Company: ${BRAND.shortName} (${BRAND.company})`,
     `Website: ${BRAND.website}`,
@@ -100,7 +101,7 @@ export function brandFacts(opts: { pricing: boolean }): string[] {
     ...lineFacts().map((l) => `The cigars: ${l}`),
     ...BRAND.reasons.map((r) => `Why carry us: ${r}`),
     ...(opts.pricing
-      ? pricingFacts()
+      ? priceListFacts(opts.priceList ?? DEFAULT_PRICE_LIST)
       : ["Pricing: do not state any price, margin or minimum order in this message."]),
   ];
 }

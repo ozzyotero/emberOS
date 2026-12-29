@@ -18,6 +18,7 @@ import {
   recipientEmail,
 } from "@/lib/outreach/draft";
 import { draftInfluencerOutreachAI, draftOutreachAI } from "@/server/ai/outreach";
+import { loadPriceList } from "@/server/price-list";
 
 type Fail = { ok: false; error: string };
 
@@ -54,6 +55,7 @@ export async function draftOutreach(
     channel: d.channel,
     language: d.language,
     pricing: d.pricing,
+    priceList: d.pricing ? await loadPriceList() : undefined,
     note: d.note,
     prospect: {
       businessName: p.businessName,
@@ -89,6 +91,8 @@ const SentInput = z.object({
   language: z.enum(OUTREACH_LANGUAGES).default("en"),
   subject: z.string().max(200).optional().nullable(),
   message: z.string().min(1).max(5000),
+  /** Which message this was, for the activity line. */
+  kind: z.enum(["intro", "price-list"]).default("intro"),
 });
 
 /**
@@ -123,7 +127,7 @@ export async function logOutreachSent(input: unknown): Promise<{ ok: true; id: s
       prospectId: p.id,
       kind: email ? "EMAIL" : "NOTE",
       summary: email
-        ? `Intro email sent: ${(d.subject ?? "").trim().slice(0, 200) || "(no subject)"}`
+        ? `${d.kind === "price-list" ? "Price list email" : "Intro email"} sent: ${(d.subject ?? "").trim().slice(0, 200) || "(no subject)"}`
         : "Intro Instagram DM sent",
       detail: d.message,
       createdById: user.id,

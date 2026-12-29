@@ -15,6 +15,7 @@ import {
   type OutreachLanguage,
   type OutreachProspect,
 } from "@/lib/outreach/draft";
+import type { PriceList } from "@/lib/outreach/price-list";
 import { brandVoiceSystemPrompt } from "./brand-voice";
 import { openAiProblem } from "./web-research";
 
@@ -71,6 +72,7 @@ export function outreachPrompt(input: {
   channel: OutreachChannel;
   language: OutreachLanguage;
   pricing: boolean;
+  priceList?: PriceList;
   prospect: OutreachProspect;
   note?: string | null;
 }): { system: string; user: string } {
@@ -95,7 +97,7 @@ FACT RULES (these override everything else):
 - Never state a number, price, margin or minimum that isn't in OUR FACTS.
 ${
   input.pricing
-    ? "- The sender asked for pricing in this message. Give the wholesale price per cigar, the suggested retail price and the minimum opening order in one sentence the way a person would say it out loud (not a list, no colons or semicolons), keeping every number exactly as in OUR FACTS. No sales spin around the numbers."
+    ? "- The sender asked for pricing in this message. Give the wholesale price per cigar, the suggested retail price, and the minimum opening order (or that there is no minimum) in one sentence the way a person would say it out loud (not a list, no colons or semicolons), keeping every number exactly as in OUR FACTS. No sales spin around the numbers."
     : "- Do not state any price, margin or minimum order."
 }
 - Always avoid: ${BRAND.never.join("; ")}.
@@ -109,7 +111,7 @@ Return STRICT JSON: {"subject":"","body":""}`;
 
   const user = [
     "OUR FACTS",
-    ...brandFacts({ pricing: input.pricing }).map((l) => `- ${l}`),
+    ...brandFacts({ pricing: input.pricing, priceList: input.priceList }).map((l) => `- ${l}`),
     "",
     "THEIR FACTS",
     ...prospectFacts(input.prospect).map((l) => `- ${l}`),

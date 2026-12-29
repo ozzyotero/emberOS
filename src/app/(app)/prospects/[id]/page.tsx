@@ -37,7 +37,10 @@ import { readIgStats } from "@/lib/prospect-instagram";
 import { ProspectInstagramStats } from "@/components/prospects/prospect-instagram-stats";
 import { instagramConfigured } from "@/server/integrations/meta";
 import { OutreachCard } from "@/components/outreach/outreach-card";
-import { instagramProfileUrl, isDoNotContact, recipientEmail } from "@/lib/outreach/draft";
+import { contactName, instagramProfileUrl, isDoNotContact, recipientEmail } from "@/lib/outreach/draft";
+import { PriceListEmailCard } from "@/components/outreach/price-list-email-card";
+import { greetingFor } from "@/lib/outreach/price-list";
+import { loadPriceList } from "@/server/price-list";
 
 export const metadata = { title: "Prospect" };
 export const dynamic = "force-dynamic";
@@ -71,7 +74,7 @@ export default async function ProspectDetailPage({
     },
   });
   if (!p) notFound();
-  const samples = await loadProspectSamples(p.id);
+  const [samples, priceList] = await Promise.all([loadProspectSamples(p.id), loadPriceList()]);
 
   const briefing = (p.aiBriefing ?? null) as ProspectBriefing | null;
   const icpAnswers = cleanIcpAnswers(p.icpAnswers);
@@ -186,6 +189,14 @@ export default async function ProspectDetailPage({
             prospectId={p.id}
             email={recipientEmail(p)}
             instagramUrl={instagramProfileUrl(p.instagram)}
+            doNotContact={isDoNotContact(p.tags)}
+          />
+
+          <PriceListEmailCard
+            prospectId={p.id}
+            email={recipientEmail(p)}
+            defaultGreeting={greetingFor(contactName(p)?.name, p.businessName)}
+            priceList={priceList}
             doNotContact={isDoNotContact(p.tags)}
           />
 

@@ -1698,3 +1698,12 @@ model TerritoryJob {
   @@index([status, createdAt])
   @@index([territoryId])
 }
+
+// Small key/value store for things the team edits in Settings.
+// First use: key "price-list" (shape in src/lib/outreach/price-list.ts).
+model AppSetting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
