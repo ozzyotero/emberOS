@@ -15,7 +15,16 @@ import {
   type OutreachChannel,
   type OutreachLanguage,
 } from "@/lib/outreach/draft";
-import { draftOutreach, logOutreachSent, setDoNotContact } from "@/server/actions/outreach";
+import {
+  draftInfluencerOutreach,
+  draftOutreach,
+  logInfluencerOutreachSent,
+  logOutreachSent,
+  setDoNotContact,
+  setInfluencerDoNotContact,
+} from "@/server/actions/outreach";
+
+type OutreachTarget = "prospect" | "influencer";
 
 /**
  * Draft a first message to a prospect. EmberOS writes it; the rep reads it,
@@ -24,11 +33,17 @@ import { draftOutreach, logOutreachSent, setDoNotContact } from "@/server/action
  */
 export function OutreachCard({
   prospectId,
+  target = "prospect",
+  dmLabel = "Instagram",
   email,
   instagramUrl,
   doNotContact,
 }: {
+  /** Id of the prospect, or of the influencer when target is "influencer". */
   prospectId: string;
+  target?: OutreachTarget;
+  /** Where the direct message goes: "Instagram", "TikTok"… */
+  dmLabel?: string;
   email: string | null;
   instagramUrl: string | null;
   doNotContact: boolean;
@@ -43,6 +58,8 @@ export function OutreachCard({
   const [message, setMessage] = useState("");
   const [drafted, setDrafted] = useState(false);
 
+  const creator = target === "influencer";
+  const who = creator ? "influencer" : "prospect";
   const available = channel === "email" ? Boolean(email) : Boolean(instagramUrl);
   const tooLong = channel === "instagram" && message.length > INSTAGRAM_DM_LIMIT;
 
@@ -55,7 +72,9 @@ export function OutreachCard({
 
   function write() {
     startTransition(async () => {
-      const r = await draftOutreach({ prospectId, channel, language, pricing, note });
+      const r = creator
+        ? await draftInfluencerOutreach({ influencerId: prospectId, channel, language, note })
+        : await draftOutreach({ prospectId, channel, language, pricing, note });
       if (!r.ok) {
         toast.error(r.error);
         return;
@@ -89,7 +108,9 @@ export function OutreachCard({
 
   function markSent() {
     startTransition(async () => {
-      const r = await logOutreachSent({ prospectId, channel, language, subject, message });
+      const r = creator
+        ? await logInfluencerOutreachSent({ influencerId: prospectId, channel, language, subject, message })
+        : await logOutreachSent({ prospectId, channel, language, subject, message });
       if (!r.ok) {
         toast.error(r.error);
         return;
@@ -107,12 +128,12 @@ export function OutreachCard({
     const on = !doNotContact;
     if (
       on &&
-      !confirm("Mark this prospect Do not contact? No email or Instagram message can be drafted for them until you undo it.")
+      !confirm(`Mark this ${who} Do not contact? No email or direct message can be drafted for them until you undo it.`)
     ) {
       return;
     }
     startTransition(async () => {
-      const r = await setDoNotContact(prospectId, on);
+      const r = creator ? await setInfluencerDoNotContact(prospectId, on) : await setDoNotContact(prospectId, on);
       if (!r.ok) {
         toast.error(r.error);
         return;
@@ -142,14 +163,15 @@ export function OutreachCard({
           </Button>
         </div>
         <p className="text-xs text-muted-foreground pt-1">
-          EmberOS writes the first message from what is on this page. You read it, change what you
-          want, and send it yourself.
+          {creator
+            ? "EmberOS writes an offer to send samples: no post asked for, just their honest opinion. You read it, change what you want, and send it yourself. Adults 21 and over only."
+            : "EmberOS writes the first message from what is on this page. You read it, change what you want, and send it yourself."}
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
         {doNotContact ? (
           <p className="text-sm text-amber-300">
-            This prospect asked not to hear from us. Drafting is turned off on every channel.
+            This {who} asked not to hear from us. Drafting is turned off on every channel.
           </p>
         ) : (
           <>
@@ -168,15 +190,15 @@ export function OutreachCard({
                 aria-pressed={channel === "instagram"}
                 onClick={() => pick("instagram")}
               >
-                <Instagram className="h-3.5 w-3.5" /> Instagram DM
+                <Instagram className="h-3.5 w-3.5" /> {dmLabel} DM
               </Button>
             </div>
 
             {!available ? (
               <p className="text-sm text-muted-foreground">
                 {channel === "email"
-                  ? "No email address on file. Add one with Edit, or run AI enrich."
-                  : "No Instagram account on file. Add one with Edit, or run AI enrich."}
+                  ? `No email address on file. Add one with Edit${creator ? "." : ", or run AI enrich."}`
+                  : `No ${dmLabel} account on file. Add one with Edit${creator ? "." : ", or run AI enrich."}`}
               </p>
             ) : (
               <>
@@ -191,7 +213,11 @@ export function OutreachCard({
                     rows={3}
                     className="min-h-0"
                     onChange={(e) => setNote(e.target.value)}
-                    placeholder="e.g. I stopped by last month and met the owner but didn't have samples on me. Ask when is a good day to drop them off."
+                    placeholder={
+                      creator
+                        ? "e.g. We talked at the Miami herf in November. Ask which of the three he'd want to try first."
+                        : "e.g. I stopped by last month and met the owner but didn't have samples on me. Ask when is a good day to drop them off."
+                    }
                   />
                   <p className="text-[10px] text-muted-foreground">
                     The message is built around this: how you know them, what happened, what you want to ask.
@@ -199,15 +225,17 @@ export function OutreachCard({
                 </div>
 
                 <div className="flex items-center gap-x-5 gap-y-2 flex-wrap text-xs text-ivory/90">
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-[#c69437]"
-                      checked={pricing}
-                      onChange={(e) => setPricing(e.target.checked)}
-                    />
-                    Include wholesale pricing
-                  </label>
+                  {!creator && (
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-[#c69437]"
+                        checked={pricing}
+                        onChange={(e) => setPricing(e.target.checked)}
+                      />
+                      Include wholesale pricing
+                    </label>
+                  )}
                   <label className="flex items-center gap-2">
                     <input
                       type="checkbox"
@@ -277,7 +305,7 @@ export function OutreachCard({
                           onClick={copyAndOpenInstagram}
                           disabled={!message.trim() || tooLong}
                         >
-                          <Instagram className="h-3.5 w-3.5" /> Copy and open their Instagram
+                          <Instagram className="h-3.5 w-3.5" /> Copy and open their {dmLabel}
                         </Button>
                       )}
                       <Button

@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import { BRAND, lineFacts, pricingFacts, retailMarginPct } from "./brand";
 import {
   OPT_OUT_LINE,
+  asksForPost,
   assembleMessage,
   brandFacts,
   contactName,
+  creatorBrandFacts,
   emailIsCompliant,
   hasHealthClaim,
+  influencerFacts,
   instagramHandle,
   instagramProfileUrl,
   isDoNotContact,
@@ -145,5 +148,34 @@ describe("mailtoUrl", () => {
     expect(url.startsWith("mailto:info@shop.com?subject=")).toBe(true);
     expect(url).toContain("Heaven's%20Leaf%20%26%20you");
     expect(url).toContain("Line%20one%0D%0ALine%20two");
+  });
+});
+
+describe("creator outreach", () => {
+  it("offers samples with no strings and never hands over a price or the retailer pitch", () => {
+    const facts = creatorBrandFacts().join("\n");
+    expect(facts).toContain("not asking them to post");
+    expect(facts).toContain("honest opinion");
+    for (const c of BRAND.line.cigars) expect(facts).toContain(c.tagline);
+    expect(facts).not.toMatch(/\$\d/);
+    expect(facts).not.toContain("Why it works in a lounge");
+    expect(facts).not.toContain("Duo Pack");
+    expect(hasHealthClaim(facts)).toBe(false);
+    expect(asksForPost(facts)).toBe(false);
+  });
+  it("leaves follower counts out of what the AI knows about a creator", () => {
+    const facts = influencerFacts({ name: "Luis Ortega", handle: "@cigarluis", platform: "Instagram", niche: "cigar reviews" });
+    expect(facts).toEqual([
+      "Name on their profile: Luis Ortega",
+      "Handle: @cigarluis",
+      "Platform: Instagram",
+      "What they post about: cigar reviews",
+    ]);
+  });
+  it("catches a draft that asks for a post or offers a deal", () => {
+    expect(asksForPost("We'd send them in exchange for a reel")).toBe(true);
+    expect(asksForPost("It'd be great if you could post about it")).toBe(true);
+    expect(asksForPost("Here's a promo code for your followers")).toBe(true);
+    expect(asksForPost("No strings. We're not asking you to post anything, just tell us what you think.")).toBe(false);
   });
 });

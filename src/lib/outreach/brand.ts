@@ -39,6 +39,14 @@ export const BRAND = {
 
   shipping: "Anywhere in the United States.",
 
+  /** What we offer a creator. Different from the retailer offer: nothing is asked in return. */
+  creatorOffer: [
+    "We would like to send them some samples of El Cuñado, on us.",
+    "There are no strings attached. We are not asking them to post, review, tag us or mention us.",
+    "What we want is their honest opinion of the cigars, good or bad, told to us directly.",
+    "We are a small brand and honest feedback from people who smoke a lot of cigars is how we get better.",
+  ],
+
   /** The cigars themselves. Described in the founders' own words. */
   line: {
     name: "El Cuñado",
