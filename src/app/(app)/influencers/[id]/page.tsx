@@ -27,6 +27,8 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/server/auth";
 import { n } from "@/server/sales";
 import { instagramConfigured } from "@/server/integrations/meta";
+import { OutreachCard } from "@/components/outreach/outreach-card";
+import { isDoNotContact, recipientEmail } from "@/lib/outreach/draft";
 
 export const metadata = { title: "Influencer" };
 export const dynamic = "force-dynamic";
@@ -173,6 +175,15 @@ export default async function InfluencerDetailPage({
       <div className="grid lg:grid-cols-[1.5fr_1fr] gap-6">
         {/* Left: shipments + posts */}
         <div className="space-y-6">
+          <OutreachCard
+            target="influencer"
+            prospectId={inf.id}
+            email={recipientEmail({ email: inf.email, contactEmail: null })}
+            instagramUrl={profileUrl}
+            dmLabel={inf.platform || "Instagram"}
+            doNotContact={isDoNotContact(inf.tags)}
+          />
+
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">

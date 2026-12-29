@@ -17,7 +17,7 @@ import {
   isDoNotContact,
   recipientEmail,
 } from "@/lib/outreach/draft";
-import { draftOutreachAI } from "@/server/ai/outreach";
+import { draftInfluencerOutreachAI, draftOutreachAI } from "@/server/ai/outreach";
 
 type Fail = { ok: false; error: string };
 
@@ -168,4 +168,125 @@ export async function setDoNotContact(
   revalidatePath("/prospects");
   revalidatePath(`/prospects/${p.id}`);
   return { ok: true, id: p.id };
+}
+
+// ───────────────────────── Influencers ─────────────────────────
+
+const CREATOR_BLOCKED = "This influencer is marked Do not contact, so no message can be drafted or logged.";
+
+const InfluencerDraftInput = z.object({
+  influencerId: z.string().min(1),
+  channel: z.enum(OUTREACH_CHANNELS),
+  language: z.enum(OUTREACH_LANGUAGES).default("en"),
+  note: z.string().max(600).optional().nullable(),
+});
+
+/** Draft a no-strings sample offer for a creator. Saves nothing and sends nothing. */
+export async function draftInfluencerOutreach(
+  input: unknown,
+): Promise<{ ok: true; subject: string; message: string } | Fail> {
+  await requireUser();
+  const parsed = InfluencerDraftInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "That request wasn't valid." };
+  const d = parsed.data;
+
+  const inf = await prisma.influencer.findUnique({ where: { id: d.influencerId } });
+  if (!inf) return { ok: false, error: "Influencer not found." };
+  if (isDoNotContact(inf.tags)) return { ok: false, error: CREATOR_BLOCKED };
+  if (d.channel === "email" && !recipientEmail({ email: inf.email, contactEmail: null })) {
+    return { ok: false, error: "There's no email address on file for this influencer. Add one first." };
+  }
+  if (d.channel === "instagram" && !inf.handle && !inf.profileUrl) {
+    return { ok: false, error: "There's no handle or profile link on file for this influencer. Add one first." };
+  }
+
+  const r = await draftInfluencerOutreachAI({
+    channel: d.channel,
+    language: d.language,
+    note: d.note,
+    influencer: {
+      name: inf.name,
+      handle: inf.handle,
+      platform: inf.platform,
+      niche: inf.niche,
+      bio: inf.bio,
+      location: inf.location,
+    },
+  });
+  if (!r.ok) return r;
+  return { ok: true, subject: r.draft.subject, message: assembleMessage(r.draft.body, d.channel, d.language) };
+}
+
+const InfluencerSentInput = z.object({
+  influencerId: z.string().min(1),
+  channel: z.enum(OUTREACH_CHANNELS),
+  language: z.enum(OUTREACH_LANGUAGES).default("en"),
+  subject: z.string().max(200).optional().nullable(),
+  message: z.string().min(1).max(5000),
+});
+
+/**
+ * Record that the rep sent the message themselves. Influencers have no
+ * activity log, so the text is added to their notes with the date.
+ */
+export async function logInfluencerOutreachSent(input: unknown): Promise<{ ok: true; id: string } | Fail> {
+  await requireUser();
+  const parsed = InfluencerSentInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "That message couldn't be logged." };
+  const d = parsed.data;
+
+  const inf = await prisma.influencer.findUnique({
+    where: { id: d.influencerId },
+    select: { id: true, stage: true, tags: true, notes: true },
+  });
+  if (!inf) return { ok: false, error: "Influencer not found." };
+  if (isDoNotContact(inf.tags)) return { ok: false, error: CREATOR_BLOCKED };
+  if (hasHealthClaim(d.message)) {
+    return { ok: false, error: "This message has wording that reads like a health claim about cigars. Take it out first." };
+  }
+  if (d.channel === "email" && !emailIsCompliant(d.message, d.language)) {
+    return { ok: false, error: "The mailing address or the opt-out line was removed. Both have to stay in every email." };
+  }
+  if (d.channel === "instagram" && d.message.length > INSTAGRAM_DM_LIMIT) {
+    return { ok: false, error: `Direct messages can be at most ${INSTAGRAM_DM_LIMIT} characters.` };
+  }
+
+  const when = new Date().toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "America/New_York",
+  });
+  const entry = [
+    `[${when}] Sample offer sent by ${d.channel === "email" ? "email" : "DM"}${d.channel === "email" && d.subject?.trim() ? `: ${d.subject.trim()}` : ""}`,
+    d.message.trim(),
+  ].join("\n");
+  await prisma.influencer.update({
+    where: { id: inf.id },
+    data: {
+      notes: inf.notes?.trim() ? `${inf.notes.trim()}\n\n${entry}` : entry,
+      lastContactDate: new Date(),
+      ...(inf.stage === "PROSPECT" ? { stage: "CONTACTED" as const } : {}),
+    },
+  });
+  revalidatePath("/influencers");
+  revalidatePath(`/influencers/${inf.id}`);
+  return { ok: true, id: inf.id };
+}
+
+export async function setInfluencerDoNotContact(
+  influencerId: string,
+  on: boolean,
+): Promise<{ ok: true; id: string } | Fail> {
+  await requireUser();
+  const inf = await prisma.influencer.findUnique({ where: { id: influencerId }, select: { id: true, tags: true } });
+  if (!inf) return { ok: false, error: "Influencer not found." };
+  const rest = inf.tags.filter((t) => t.trim().toLowerCase() !== DO_NOT_CONTACT_TAG);
+  await prisma.influencer.update({
+    where: { id: inf.id },
+    data: { tags: on ? [...rest, DO_NOT_CONTACT_TAG] : rest },
+  });
+  revalidatePath("/influencers");
+  revalidatePath(`/influencers/${inf.id}`);
+  return { ok: true, id: inf.id };
 }

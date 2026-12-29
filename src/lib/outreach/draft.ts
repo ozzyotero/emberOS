@@ -193,3 +193,46 @@ export const hasHealthClaim = (text: string) => HEALTH_CLAIM.test(text);
 
 /** Instagram DMs are capped at 1,000 characters. */
 export const INSTAGRAM_DM_LIMIT = 1000;
+
+export type OutreachInfluencer = {
+  name: string;
+  handle?: string | null;
+  platform?: string | null;
+  niche?: string | null;
+  bio?: string | null;
+  location?: string | null;
+};
+
+/** What the AI may say about a creator. Follower counts are left out on purpose: no flattery by numbers. */
+export function influencerFacts(i: OutreachInfluencer): string[] {
+  const lines: string[] = [`Name on their profile: ${clean(i.name, 120)}`];
+  const handle = clean(i.handle, 40).replace(/^@/, "");
+  if (handle) lines.push(`Handle: @${handle}`);
+  const platform = clean(i.platform, 40);
+  if (platform) lines.push(`Platform: ${platform}`);
+  const niche = clean(i.niche, 120);
+  if (niche) lines.push(`What they post about: ${niche}`);
+  const bio = clean(i.bio, 400);
+  if (bio) lines.push(`Their bio, in their words: ${bio}`);
+  const where = clean(i.location, 80);
+  if (where) lines.push(`Location: ${where}`);
+  return lines;
+}
+
+/** Brand facts for a message to a creator: the cigars and the no-strings offer. Never prices. */
+export function creatorBrandFacts(): string[] {
+  return [
+    `Company: ${BRAND.shortName} (${BRAND.company})`,
+    `Sender: ${BRAND.sender.name}, ${BRAND.sender.title}`,
+    ...BRAND.creatorOffer.map((l) => `The offer: ${l}`),
+    ...lineFacts()
+      .filter((l) => !l.startsWith("Why it works in a lounge"))
+      .map((l) => `The cigars: ${l}`),
+  ];
+}
+
+/** Asking for a post in exchange for product. We don't, and a draft that does is thrown away. */
+const POST_ASK =
+  /\b(in exchange for|in return for|if you (?:could |can |would )?(?:post|share|tag|review)|would love (?:for you )?(?:to|a) (?:post|share|tag|shout|feature|review)|(?:post|share|tag us|shout ?out|feature us|review it) (?:on|in|to) your|collab(?:oration)? post|promo code|affiliate|ambassador|sponsor)/i;
+
+export const asksForPost = (text: string) => POST_ASK.test(text);
