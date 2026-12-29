@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { BRAND, lineFacts, pricingFacts, retailMarginPct } from "./brand";
+import { BRAND, lineFacts } from "./brand";
+import {
+  DEFAULT_PRICE_LIST,
+  greetingFor,
+  marginRange,
+  marginText,
+  parsePriceList,
+  priceListEmail,
+  priceListFacts,
+  retailRange,
+  type PriceList,
+} from "./price-list";
 import {
   OPT_OUT_LINE,
   asksForPost,
@@ -19,20 +30,16 @@ import {
 } from "./draft";
 
 describe("brand facts", () => {
-  it("computes the retailer margin from the prices", () => {
-    expect(retailMarginPct()).toBe(43.3);
-  });
-  it("keeps box price consistent with the per-cigar price", () => {
-    expect(BRAND.wholesale.boxOf10).toBeCloseTo(BRAND.wholesale.perCigar * 10);
-  });
   it("leaves every number out unless pricing was asked for", () => {
     const off = brandFacts({ pricing: false }).join("\n");
     expect(off).not.toMatch(/\$\d/);
     expect(off).toContain("do not state any price");
     const on = brandFacts({ pricing: true }).join("\n");
-    for (const line of pricingFacts()) expect(on).toContain(line);
+    for (const line of priceListFacts(DEFAULT_PRICE_LIST)) expect(on).toContain(line);
     expect(on).toContain("$6.80");
-    expect(on).toContain("$300");
+    expect(on).toContain("No minimum order required.");
+    const custom = brandFacts({ pricing: true, priceList: { ...DEFAULT_PRICE_LIST, minimumOrder: 300 } }).join("\n");
+    expect(custom).toContain("Minimum opening order: $300.");
   });
   it("describes the El Cuñado line in every draft's facts", () => {
     const facts = brandFacts({ pricing: false }).join("\n");
@@ -177,5 +184,61 @@ describe("creator outreach", () => {
     expect(asksForPost("It'd be great if you could post about it")).toBe(true);
     expect(asksForPost("Here's a promo code for your followers")).toBe(true);
     expect(asksForPost("No strings. We're not asking you to post anything, just tell us what you think.")).toBe(false);
+  });
+});
+
+describe("price list", () => {
+  const list: PriceList = DEFAULT_PRICE_LIST;
+  it("works out the retail and margin ranges from the prices", () => {
+    expect(retailRange(list)).toBe("$12–$14");
+    expect(marginRange(list)).toEqual({ low: 43, high: 51 });
+    expect(marginText(list)).toBe("43%–51%");
+    expect(marginText({ ...list, retailHigh: 12 })).toBe("43%");
+  });
+  it("uses the dearest cigar for the low end of the margin", () => {
+    const mixed = { ...list, items: [{ name: "A", single: 6, box: 60 }, { name: "B", single: 9, box: 90 }] };
+    expect(marginRange(mixed)).toEqual({ low: 25, high: 57 });
+  });
+  it("falls back to the built-in list when the saved value is broken", () => {
+    expect(parsePriceList({ items: [] })).toEqual(DEFAULT_PRICE_LIST);
+    expect(parsePriceList(null)).toEqual(DEFAULT_PRICE_LIST);
+    expect(parsePriceList({ ...list, retailLow: 14, retailHigh: 12 }).retailHigh).toBe(14);
+  });
+  it("greets by first name, else the business", () => {
+    expect(greetingFor("Marcus Hill", "Smoke Ring")).toBe("Marcus");
+    expect(greetingFor(null, "Smoke Ring")).toBe("Smoke Ring team");
+    expect(greetingFor("", "")).toBe("there");
+  });
+  it("builds the email from the saved prices", () => {
+    const mail = priceListEmail({ greetingName: "Marcus", priceList: list });
+    expect(mail.text.startsWith("Hey Marcus,")).toBe(true);
+    expect(mail.text).toContain("THE EL CUÑADO COLLECTION | TORO 6 × 52");
+    expect(mail.text).toContain("- Habano: $6.80 single | $68.00 box of 10");
+    expect(mail.text).toContain("Suggested retail price: $12–$14 per cigar.");
+    expect(mail.text).toContain("Potential gross retail margin: 43%–51%, before additional costs.");
+    expect(mail.text).toContain("No minimum order required.");
+    expect(mail.text).toContain("God bless,");
+    expect(mail.text).toContain("ozzy@heavensleaf.com");
+    expect(mail.text).toContain("Light Up. Slow Down. Lift Up.");
+    expect(mail.html).toContain("<table");
+    expect(mail.html).toContain("$68.00");
+  });
+  it("changes every number when the list changes", () => {
+    const mail = priceListEmail({
+      greetingName: "Ana",
+      priceList: { ...list, items: [{ name: "Maduro", single: 7.25, box: 72.5 }], minimumOrder: 250 },
+    });
+    expect(mail.text).toContain("- Maduro: $7.25 single | $72.50 box of 10");
+    expect(mail.text).toContain("Minimum opening order: $250.");
+    expect(mail.text).not.toContain("$6.80");
+    expect(mail.html).toContain("$72.50");
+  });
+  it("can be logged as sent: it carries the address and opt-out and no health claim", () => {
+    const mail = priceListEmail({ greetingName: "Marcus", priceList: list });
+    expect(emailIsCompliant(mail.text, "en")).toBe(true);
+    expect(hasHealthClaim(mail.text)).toBe(false);
+  });
+  it("escapes the greeting in the formatted version", () => {
+    expect(priceListEmail({ greetingName: "<b>x</b>", priceList: list }).html).not.toContain("<b>x</b>");
   });
 });

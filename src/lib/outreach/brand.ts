@@ -8,6 +8,7 @@
 
 export const BRAND = {
   company: "Heaven's Leaf Cigars Co., LLC",
+  tagline: "Light Up. Slow Down. Lift Up.",
   shortName: "Heaven's Leaf",
   website: "https://www.heavensleaf.com",
 
@@ -16,7 +17,7 @@ export const BRAND = {
     firstName: "Ozzy",
     title: "Co-Founder",
     phone: "305-562-8628",
-    email: "osi@heavensleaf.com",
+    email: "ozzy@heavensleaf.com",
   },
 
   /** Required in every commercial email (CAN-SPAM). */
@@ -29,13 +30,6 @@ export const BRAND = {
 
   samples:
     "A complimentary Duo Pack (two cigars). Heaven's Leaf pays the shipping. No purchase commitment.",
-
-  wholesale: {
-    perCigar: 6.8,
-    boxOf10: 68,
-    suggestedRetailPerCigar: 12,
-    minimumOpeningOrder: 300,
-  },
 
   shipping: "Anywhere in the United States.",
 
@@ -90,6 +84,12 @@ export const BRAND = {
           "For the customer who likes a dark, rich cigar, and the one to hand somebody who thinks Maduros are too much for them.",
       },
     ],
+    /** One line per cigar for the price list email, in the order it lists them. */
+    priceListOrder: [
+      { name: "Maduro", line: "An approachable Maduro, full of flavor without being harsh." },
+      { name: "Habano", line: "Rich, flavorful, and exceptionally well-balanced." },
+      { name: "Connecticut", line: "Smooth with attitude. A Connecticut that doesn't compromise on flavor." },
+    ],
     /** Why the line makes sense on a lounge's shelf. Drawn from the facts above, nothing more. */
     whyItWorks: [
       "Three wrappers and three strengths, a mellow Connecticut, a medium Habano and a full-bodied Maduro, so there is one for whoever walks up to the humidor, whatever they usually smoke.",
@@ -130,24 +130,6 @@ export const BRAND = {
     "anything about the prospect or about Heaven's Leaf that isn't in the facts provided",
   ],
 } as const;
-
-/** Retailer gross margin at the suggested retail price, as a whole-number-ish percent (43.3). */
-export function retailMarginPct(): number {
-  const { perCigar, suggestedRetailPerCigar } = BRAND.wholesale;
-  return Math.round(((suggestedRetailPerCigar - perCigar) / suggestedRetailPerCigar) * 1000) / 10;
-}
-
-const usd = (v: number) => (Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`);
-
-/** Pricing lines, only handed to the AI when the rep asks for pricing in the message. */
-export function pricingFacts(): string[] {
-  const w = BRAND.wholesale;
-  return [
-    `Wholesale: ${usd(w.perCigar)} per cigar, ${usd(w.boxOf10)} per box of 10.`,
-    `Suggested retail: ${usd(w.suggestedRetailPerCigar)} per cigar, which is a ${retailMarginPct()}% gross margin for the retailer.`,
-    `Minimum opening order: ${usd(w.minimumOpeningOrder)}.`,
-  ];
-}
 
 /** The cigar line, one fact per line, for any prompt that needs to know the products. */
 export function lineFacts(): string[] {

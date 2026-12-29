@@ -8,11 +8,13 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Bell, Plug } from "lucide-react";
+import { Bell, Plug, ReceiptText } from "lucide-react";
 import { PushToggle } from "@/components/notifications/push-toggle";
 import { TestEmailButton } from "@/components/notifications/test-email-button";
 import { MotivationSettings } from "@/components/notifications/motivation-settings";
-import { requireUser } from "@/server/auth";
+import { isAdmin, requireUser } from "@/server/auth";
+import { PriceListSettings } from "@/components/settings/price-list-settings";
+import { loadPriceList } from "@/server/price-list";
 
 export const metadata = { title: "Settings" };
 
@@ -37,6 +39,7 @@ function isSet(key: string) {
 
 export default async function SettingsPage() {
   const user = await requireUser();
+  const priceList = await loadPriceList();
   return (
     <div className="space-y-8">
       <PageHeader
@@ -44,6 +47,20 @@ export default async function SettingsPage() {
         title="The control room."
         description="Connection health for every integration EmberOS speaks with."
       />
+
+      <Card id="price-list" className="scroll-mt-24">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ReceiptText className="h-4 w-4 text-ember-300" /> Wholesale price list
+          </CardTitle>
+          <CardDescription>
+            Change a price here once. The price list email and any AI draft that includes pricing use these numbers.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <PriceListSettings initial={priceList} canEdit={isAdmin(user)} />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
