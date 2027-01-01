@@ -21,6 +21,7 @@ import {
   pretty,
 } from "@/components/inventory/status-badge";
 import { InventoryRow } from "@/components/inventory/inventory-row";
+import { InventoryTextCard } from "@/components/inventory/inventory-text-card";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/server/auth";
 import { loadInventorySnapshot } from "@/server/inventory";
@@ -28,6 +29,8 @@ import { snapshotItem } from "@/server/inventory/calculator";
 
 export const metadata = { title: "Inventory" };
 export const dynamic = "force-dynamic";
+// Reading a pasted update or a voice note with AI can take a while.
+export const maxDuration = 60;
 
 const fmtUsd = (v: number) =>
   Intl.NumberFormat("en-US", {
@@ -63,6 +66,8 @@ export default async function InventoryPage() {
           </Link>
         </Button>
       </PageHeader>
+
+      <InventoryTextCard />
 
       {/* KPI row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
