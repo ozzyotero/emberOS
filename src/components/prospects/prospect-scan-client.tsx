@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Camera, Check, Link2, Loader2, ScanSearch, Sparkles, X } from "lucide-react";
@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { extractProspectFromUrl } from "@/server/actions/prospect-url";
+import { extractProspectFromUrl, previewProspectLink } from "@/server/actions/prospect-url";
 import {
   createProspect,
   extractProspectFromScreenshots,
@@ -43,27 +43,97 @@ export function ProspectScanClient() {
   const [creating, setCreating] = useState(false);
   const [link, setLink] = useState("");
   const [reading, setReading] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [result, setResult] = useState<{
     fields: ExtractedProspect & { yelp?: string | null };
     existing: { id: string; businessName: string } | null;
-    /** Set when the record came from a pasted link. */
-    from?: { source: string; confidence: "high" | "medium" | "low" };
+    /** Set when the record came from a pasted link. "searching": the web search is still filling it in. */
+    from?: { source: string; confidence: "high" | "medium" | "low" | null; searching: boolean };
   } | null>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  /** Bumped on every new lookup or discard, so a slow answer can't overwrite a newer screen. */
+  const runRef = useRef(0);
+
+  // Count the seconds while a link is being read, so the wait is visible.
+  useEffect(() => {
+    if (!reading) return;
+    setElapsed(0);
+    const started = Date.now();
+    const t = setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [reading]);
+
+  const showResult = () =>
+    requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
 
   async function readLink(e: React.FormEvent) {
     e.preventDefault();
     if (!link.trim() || reading) return;
+    const run = ++runRef.current;
+    const current = () => runRef.current === run;
     setReading(true);
     setResult(null);
     try {
-      const r = await extractProspectFromUrl(link);
-      if (!r.ok) {
-        toast.error(r.error);
+      // Two requests at once: what the link itself says comes back in about a
+      // second; the web search for address and phone takes several more.
+      const full = extractProspectFromUrl(link);
+      full.catch(() => undefined); // awaited below; this only covers the early returns
+      const pv = await previewProspectLink(link);
+      if (!current()) return;
+      if (!pv.ok) {
+        toast.error(pv.error);
         return;
       }
-      setResult({ fields: r.fields, existing: r.existing, from: { source: r.source, confidence: r.confidence } });
+      let shownEarly = false;
+      if (pv.known.businessName) {
+        shownEarly = true;
+        setResult({
+          fields: {
+            businessName: pv.known.businessName,
+            dba: null,
+            businessType: null,
+            street: null,
+            city: null,
+            state: null,
+            zipCode: null,
+            phone: null,
+            email: null,
+            website: pv.known.website,
+            instagram: pv.known.instagram,
+            facebook: null,
+            yelp: null,
+            googleRating: null,
+            reviewCount: null,
+            businessHours: null,
+            description: pv.known.description,
+            ownerName: null,
+            notes: pv.known.notes,
+          },
+          existing: null,
+          from: { source: pv.source, confidence: null, searching: true },
+        });
+        showResult();
+      }
+      const r = await full;
+      if (!current()) return;
+      if (!r.ok) {
+        if (shownEarly) {
+          setResult((prev) => (prev?.from ? { ...prev, from: { ...prev.from, searching: false } } : prev));
+          toast.error("Couldn't find the address or phone. You can still create the prospect with what's here.");
+        } else {
+          toast.error(r.error);
+        }
+        return;
+      }
+      setResult({
+        fields: r.fields,
+        existing: r.existing,
+        from: { source: r.source, confidence: r.confidence, searching: false },
+      });
+      toast.success(`Found ${r.fields.businessName}. Review it below the link.`);
+      showResult();
     } finally {
-      setReading(false);
+      if (current()) setReading(false);
     }
   }
 
@@ -171,6 +241,76 @@ export function ProspectScanClient() {
       ]
     : [];
 
+  const resultCard = result && (
+        <Card ref={resultRef} className="border-ember-500/25 scroll-mt-24">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-ember-300" />
+              {result.fields.businessName}
+            </CardTitle>
+            <CardDescription>
+              {result.from
+                ? result.from.searching
+                  ? `From the ${result.from.source.toLowerCase()} you pasted. Still looking for the address, phone and other accounts.`
+                  : result.from.confidence
+                    ? `Looked up from the ${result.from.source.toLowerCase()} you pasted (${result.from.confidence} confidence). Check it before creating. Everything stays editable on the prospect profile.`
+                    : `From the ${result.from.source.toLowerCase()} you pasted. The address and phone weren't found; add them on the prospect profile.`
+                : "Review what was found — everything stays editable on the prospect profile."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {result.existing && (
+              <div className="rounded-md border border-amber-500/25 bg-amber-500/[0.06] p-3 text-xs text-ivory">
+                Heads up —{" "}
+                <Link
+                  href={`/prospects/${result.existing.id}`}
+                  className="text-ember-200 underline underline-offset-2"
+                >
+                  {result.existing.businessName}
+                </Link>{" "}
+                already exists in the pipeline. Creating again will make a duplicate.
+              </div>
+            )}
+            <div className="space-y-1.5">
+              {rows
+                .filter((r) => r.value)
+                .map((r) => (
+                  <div key={r.label} className="flex gap-3 text-sm">
+                    <span className="text-muted-foreground w-28 shrink-0 text-xs pt-0.5">
+                      {r.label}
+                    </span>
+                    <span className="text-ivory/90 min-w-0 break-words text-xs">{r.value}</span>
+                  </div>
+                ))}
+            </div>
+            {result.from?.searching && (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums" role="status">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Looking for the address, phone and other accounts… {elapsed}s
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button variant="gold" onClick={create} disabled={creating}>
+                {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                Create prospect
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  runRef.current++;
+                  setReading(false);
+                  setResult(null);
+                }}
+                disabled={creating}
+                className="text-muted-foreground"
+              >
+                Discard
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+  );
+
   return (
     <div className="space-y-5">
       <Card>
@@ -199,7 +339,7 @@ export function ProspectScanClient() {
             <Button type="submit" variant="outline" disabled={reading || !link.trim()} className="shrink-0">
               {reading ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Looking it up…
+                  <Loader2 className="h-4 w-4 animate-spin" /> Looking it up… {elapsed}s
                 </>
               ) : (
                 <>
@@ -209,10 +349,16 @@ export function ProspectScanClient() {
             </Button>
           </form>
           {reading && (
-            <p className="text-xs text-muted-foreground pt-2">This usually takes 10 to 30 seconds.</p>
+            <p className="text-xs text-muted-foreground pt-2 tabular-nums" role="status">
+              {result?.from?.searching
+                ? `Found the profile. Still looking for the address and phone… ${elapsed}s`
+                : `Looking it up… ${elapsed}s. This usually takes about 10 seconds.`}
+            </p>
           )}
         </CardContent>
       </Card>
+
+      {result?.from && resultCard}
 
       <Card>
         <CardHeader>
@@ -300,61 +446,7 @@ export function ProspectScanClient() {
         </CardContent>
       </Card>
 
-      {result && (
-        <Card className="border-ember-500/25">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-ember-300" />
-              {result.fields.businessName}
-            </CardTitle>
-            <CardDescription>
-              {result.from
-                ? `Looked up from the ${result.from.source.toLowerCase()} you pasted (${result.from.confidence} confidence). Check it before creating. Everything stays editable on the prospect profile.`
-                : "Review what was found — everything stays editable on the prospect profile."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {result.existing && (
-              <div className="rounded-md border border-amber-500/25 bg-amber-500/[0.06] p-3 text-xs text-ivory">
-                Heads up —{" "}
-                <Link
-                  href={`/prospects/${result.existing.id}`}
-                  className="text-ember-200 underline underline-offset-2"
-                >
-                  {result.existing.businessName}
-                </Link>{" "}
-                already exists in the pipeline. Creating again will make a duplicate.
-              </div>
-            )}
-            <div className="space-y-1.5">
-              {rows
-                .filter((r) => r.value)
-                .map((r) => (
-                  <div key={r.label} className="flex gap-3 text-sm">
-                    <span className="text-muted-foreground w-28 shrink-0 text-xs pt-0.5">
-                      {r.label}
-                    </span>
-                    <span className="text-ivory/90 min-w-0 break-words text-xs">{r.value}</span>
-                  </div>
-                ))}
-            </div>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Button variant="gold" onClick={create} disabled={creating}>
-                {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                Create prospect
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => setResult(null)}
-                disabled={creating}
-                className="text-muted-foreground"
-              >
-                Discard
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {!result?.from && resultCard}
     </div>
   );
 }

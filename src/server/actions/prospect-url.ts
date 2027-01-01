@@ -104,9 +104,11 @@ const SCHEMA: JsonSchema = {
 const SYSTEM = `You fill in a sales-prospect record for a premium cigar wholesaler. A sales rep pasted ONE link to a business (a cigar lounge, cigar shop or similar). Work out which business it is, then find its public business details.
 
 How to work:
-1. Start from the link and the hints given. If the link is the business's own website, open it and read the home page and its contact or about page.
-2. Then search the web for the same business to fill the gaps: street address, phone, official website, and its own social accounts (Instagram, Facebook, Yelp, and any others such as TikTok, YouTube, X or LinkedIn).
-3. Make sure every detail belongs to THIS business: same name and same city. Many cigar shops share similar names. If two locations exist, use the one the link points to.
+1. Start from the link and the hints given. If a hint gives the business's own website, or the link is that website, open it first: its home and contact page usually hold the address, phone and links to its social accounts.
+2. Do not try to open instagram.com, facebook.com or Google Maps pages. They cannot be read. Use the hints instead.
+3. If the address or phone is still missing, run ONE web search for the business name and city. Record social accounts you come across, but do not run extra searches just to find more of them.
+4. Be quick: two or three lookups in total. Stop as soon as you have the name, address and phone. Leave what you did not find as null.
+5. Make sure every detail belongs to THIS business: same name and same city. Many cigar shops share similar names. If two locations exist, use the one the link points to.
 
 Rules:
 - Use null for anything you did not find. Never guess, and never build an email address, handle or link from a pattern.
@@ -162,16 +164,23 @@ const line = (v: string | null | undefined, max: number) => {
 /** Links from the model, minus the tracking tag OpenAI's search adds. */
 const noTag = (v: string | null | undefined) => (typeof v === "string" ? stripCitations(v) : null);
 
-export async function extractProspectFromUrl(input: string): Promise<UrlExtractionResult> {
-  await requireUser();
+type Gathered = {
+  link: ParsedLink;
+  hints: string[];
+  extraNotes: string[];
+  /** What the Instagram profile itself says, when Meta shared it. */
+  ig: { name: string; bio: string | null; website: string | null } | null;
+};
+
+/** Everything the link tells us before any web search: about a second. */
+async function gatherLink(input: string): Promise<{ ok: true; g: Gathered } | { ok: false; error: string }> {
   const parsed = parseProspectUrl(typeof input === "string" ? input : "");
   if (!parsed.ok) return parsed;
   let link: ParsedLink = parsed.link;
 
   const hints: string[] = [];
   const extraNotes: string[] = [];
-  let igWebsite: string | null = null;
-
+  let ig: Gathered["ig"] = null;
   if (link.kind === "google_maps" && link.short) {
     const full = await resolveGoogleShortLink(link.url);
     const again = full ? parseProspectUrl(full) : null;
@@ -198,7 +207,7 @@ export async function extractProspectFromUrl(input: string): Promise<UrlExtracti
         hints.push(`Name on the profile: ${p.name}`);
         if (p.bio) hints.push(`Profile bio: ${p.bio.replace(/\s+/g, " ").slice(0, 400)}`);
         if (p.website) hints.push(`Link in the profile: ${p.website}`);
-        igWebsite = cleanPublicUrl(p.website);
+        ig = { name: p.name, bio: p.bio, website: cleanPublicUrl(p.website) };
         if (p.followerCount != null) extraNotes.push(`Instagram: ${p.followerCount.toLocaleString("en-US")} followers`);
       }
     }
@@ -212,13 +221,62 @@ export async function extractProspectFromUrl(input: string): Promise<UrlExtracti
     if (/[a-z]{3,}/i.test(words)) hints.push(`The link's address reads: ${words.slice(0, 120)}`);
   }
 
+  return { ok: true, g: { link, hints, extraNotes, ig } };
+}
+
+export type LinkPreviewResult =
+  | {
+      ok: true;
+      source: string;
+      /** What is known straight away. businessName is null when the link alone doesn't name the business. */
+      known: {
+        businessName: string | null;
+        instagram: string | null;
+        website: string | null;
+        description: string | null;
+        notes: string | null;
+      };
+    }
+  | { ok: false; error: string };
+
+/**
+ * The instant part of a link lookup, shown while the web search runs:
+ * the Instagram profile's own name, bio and link, or the place name in a
+ * Google Maps address.
+ */
+export async function previewProspectLink(input: string): Promise<LinkPreviewResult> {
+  await requireUser();
+  const r = await gatherLink(input);
+  if (!r.ok) return r;
+  const { link, extraNotes, ig } = r.g;
+  return {
+    ok: true,
+    source: LINK_KIND_LABEL[link.kind],
+    known: {
+      businessName: line(ig?.name ?? link.placeName, 160),
+      instagram: link.kind === "instagram" ? link.url : null,
+      website: ig?.website ?? (link.kind === "website" ? new URL(link.url).origin : null),
+      description: line(ig?.bio, 600),
+      notes: [...extraNotes, `Source link: ${link.url}`].join("\n"),
+    },
+  };
+}
+
+export async function extractProspectFromUrl(input: string): Promise<UrlExtractionResult> {
+  await requireUser();
+  const gathered = await gatherLink(input);
+  if (!gathered.ok) return gathered;
+  const { link, hints, extraNotes, ig } = gathered.g;
+  const igWebsite = ig?.website ?? null;
+
   let data: z.infer<typeof Response>;
   try {
     const { raw } = await webResearchJson({
       name: "prospect_from_link",
       tier: "lookup",
       effort: "low",
-      contextSize: "medium",
+      contextSize: "low",
+      timeoutMs: 50_000,
       schema: SCHEMA,
       system: SYSTEM,
       user: [
@@ -231,11 +289,21 @@ export async function extractProspectFromUrl(input: string): Promise<UrlExtracti
     if (!r.success) return { ok: false, error: "The lookup came back in an unexpected shape. Try again." };
     data = r.data;
   } catch (e) {
+    if (/timed? ?out|abort/i.test(e instanceof Error ? e.message : String(e))) {
+      return { ok: false, error: "The web search took too long and was stopped after 50 seconds. Try again, or try their website link." };
+    }
     return { ok: false, error: webResearchError(e, "Reading the link") };
   }
 
   const businessName = line(data.businessName, 160);
   if (!data.found || !businessName) {
+    if (link.kind === "instagram" && !ig) {
+      return {
+        ok: false,
+        error:
+          "Instagram wouldn't share that profile. It's a personal account, or the handle is misspelled. Try their website, or use a screenshot of the profile.",
+      };
+    }
     return { ok: false, error: "Couldn't tell which business that link is for. Try their website or Instagram profile." };
   }
 
