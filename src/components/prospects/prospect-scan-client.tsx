@@ -3,10 +3,12 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Camera, Check, Loader2, ScanSearch, Sparkles, X } from "lucide-react";
+import { Camera, Check, Link2, Loader2, ScanSearch, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { extractProspectFromUrl } from "@/server/actions/prospect-url";
 import {
   createProspect,
   extractProspectFromScreenshots,
@@ -39,10 +41,31 @@ export function ProspectScanClient() {
   const [previews, setPreviews] = useState<{ file: File; url: string }[]>([]);
   const [extracting, setExtracting] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [link, setLink] = useState("");
+  const [reading, setReading] = useState(false);
   const [result, setResult] = useState<{
-    fields: ExtractedProspect;
+    fields: ExtractedProspect & { yelp?: string | null };
     existing: { id: string; businessName: string } | null;
+    /** Set when the record came from a pasted link. */
+    from?: { source: string; confidence: "high" | "medium" | "low" };
   } | null>(null);
+
+  async function readLink(e: React.FormEvent) {
+    e.preventDefault();
+    if (!link.trim() || reading) return;
+    setReading(true);
+    setResult(null);
+    try {
+      const r = await extractProspectFromUrl(link);
+      if (!r.ok) {
+        toast.error(r.error);
+        return;
+      }
+      setResult({ fields: r.fields, existing: r.existing, from: { source: r.source, confidence: r.confidence } });
+    } finally {
+      setReading(false);
+    }
+  }
 
   function pick(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []).slice(0, 3);
@@ -90,13 +113,14 @@ export function ProspectScanClient() {
         website: f.website,
         instagram: f.instagram,
         facebook: f.facebook,
+        yelp: f.yelp ?? null,
         googleRating: f.googleRating,
         reviewCount: f.reviewCount,
         businessHours: f.businessHours,
         description: f.description,
         ownerName: f.ownerName,
-        notes: f.notes ? `From screenshot: ${f.notes}` : null,
-        tags: ["screenshot"],
+        notes: result.from ? f.notes : f.notes ? `From screenshot: ${f.notes}` : null,
+        tags: [result.from ? "link" : "screenshot"],
         // The duplicate banner was already shown — creating again is deliberate
         allowDuplicate: Boolean(result.existing),
       });
@@ -132,6 +156,7 @@ export function ProspectScanClient() {
         { label: "Website", value: result.fields.website },
         { label: "Instagram", value: result.fields.instagram },
         { label: "Facebook", value: result.fields.facebook },
+        { label: "Yelp", value: result.fields.yelp ?? null },
         {
           label: "Google rating",
           value:
@@ -148,6 +173,47 @@ export function ProspectScanClient() {
 
   return (
     <div className="space-y-5">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Link2 className="h-4 w-4 text-ember-300" />
+            Paste a link
+          </CardTitle>
+          <CardDescription>
+            Their website, Instagram profile, Google Maps place, Facebook page or Yelp listing. EmberOS
+            looks the business up and fills in the address, phone, website and social accounts it can find.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={readLink} className="flex flex-col sm:flex-row gap-2">
+            <Input
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              aria-label="Link to the business"
+              placeholder="https://"
+              value={link}
+              maxLength={2000}
+              onChange={(e) => setLink(e.target.value)}
+            />
+            <Button type="submit" variant="outline" disabled={reading || !link.trim()} className="shrink-0">
+              {reading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" /> Looking it up…
+                </>
+              ) : (
+                <>
+                  <ScanSearch className="h-4 w-4" /> Read this link
+                </>
+              )}
+            </Button>
+          </form>
+          {reading && (
+            <p className="text-xs text-muted-foreground pt-2">This usually takes 10 to 30 seconds.</p>
+          )}
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -242,8 +308,9 @@ export function ProspectScanClient() {
               {result.fields.businessName}
             </CardTitle>
             <CardDescription>
-              Review what was found — everything stays editable on the prospect
-              profile.
+              {result.from
+                ? `Looked up from the ${result.from.source.toLowerCase()} you pasted (${result.from.confidence} confidence). Check it before creating. Everything stays editable on the prospect profile.`
+                : "Review what was found — everything stays editable on the prospect profile."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
