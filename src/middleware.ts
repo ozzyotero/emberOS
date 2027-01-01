@@ -25,6 +25,12 @@ export async function middleware(req: NextRequest) {
     return res;
   }
 
+  // The public order form. Matched exactly so the signed-in /order-requests
+  // page stays protected.
+  if (pathname === "/order" || pathname.startsWith("/order/")) {
+    return res;
+  }
+
   // Skip when Supabase is not configured (initial setup)
   if (
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
