@@ -1165,6 +1165,8 @@ model Prospect {
   samples          ProspectSample[]
   mentions         SocialMention[]
   tasks            Task[]
+  orderFormLink    OrderFormLink?
+  orderRequests    OrderRequest[]
 
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
@@ -1706,4 +1708,69 @@ model AppSetting {
   value       Json
   updatedById String?
   updatedAt   DateTime @updatedAt
+}
+
+// -----------------------------
+// Public order form
+// -----------------------------
+// A retailer fills in /order (or /order/<code>, which is tied to one prospect)
+// without signing in. Prices are worked out on the server from the saved
+// price list. Nothing is charged: the team follows up to arrange payment.
+
+// The short code in a prospect's own order form link.
+model OrderFormLink {
+  code        String   @id
+  prospect    Prospect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  prospectId  String   @unique
+  createdById String?
+  createdAt   DateTime @default(now())
+}
+
+model OrderRequest {
+  id            String    @id @default(cuid())
+  prospect      Prospect? @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+  prospectId    String?
+
+  businessName  String
+  contactName   String
+  email         String?
+  phone         String
+  street        String
+  street2       String?
+  city          String
+  state         String
+  zipCode       String
+
+  paymentMethod String    // "check" or "card" (PAYMENT_METHODS in src/lib/order-form.ts)
+  bestTime      String    // key from BEST_TIMES
+  notes         String?   @db.Text
+
+  // [{ name, unit: "box" | "single", qty, unitPrice, lineTotal }]
+  items         Json
+  total         Decimal   @db.Decimal(10, 2)
+  newsletter    Boolean   @default(false)
+
+  handledAt     DateTime?
+  handledById   String?
+  createdAt     DateTime  @default(now())
+
+  @@index([createdAt])
+  @@index([prospectId])
+  @@index([handledAt])
+}
+
+// People who ticked "monthly newsletter". One row per email address.
+model NewsletterSubscriber {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  name           String?
+  businessName   String?
+  state          String?
+  source         String    // where they signed up, e.g. "order-form"
+  prospectId     String?
+  consentAt      DateTime  @default(now())
+  unsubscribedAt DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([unsubscribedAt])
 }

@@ -41,6 +41,7 @@ import { contactName, instagramProfileUrl, isDoNotContact, recipientEmail } from
 import { PriceListEmailCard } from "@/components/outreach/price-list-email-card";
 import { greetingFor } from "@/lib/outreach/price-list";
 import { loadPriceList } from "@/server/price-list";
+import { OrderFormCard } from "@/components/orders/order-form-card";
 
 export const metadata = { title: "Prospect" };
 export const dynamic = "force-dynamic";
@@ -197,6 +198,14 @@ export default async function ProspectDetailPage({
             email={recipientEmail(p)}
             defaultGreeting={greetingFor(contactName(p)?.name, p.businessName)}
             priceList={priceList}
+            doNotContact={isDoNotContact(p.tags)}
+          />
+
+          <OrderFormCard
+            prospectId={p.id}
+            email={recipientEmail(p)}
+            phone={p.contactPhone ?? p.phone}
+            defaultGreeting={contactName(p)?.name.split(" ")[0] ?? ""}
             doNotContact={isDoNotContact(p.tags)}
           />
 

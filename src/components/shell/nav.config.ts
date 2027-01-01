@@ -27,6 +27,7 @@ import {
   Camera,
   Search,
   CheckSquare,
+  ClipboardList,
 } from "lucide-react";
 
 export type NavChild = {
@@ -116,6 +117,11 @@ export const navigation: NavSection[] = [
             label: "Prospecting",
             href: "/prospects",
             icon: Target,
+          },
+          {
+            label: "Order requests",
+            href: "/order-requests",
+            icon: ClipboardList,
           },
           {
             label: "Samples",
