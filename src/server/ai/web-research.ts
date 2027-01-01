@@ -25,6 +25,8 @@ export type WebResearchOptions = {
   effort?: "low" | "medium" | "high";
   /** How much of each search result the model reads. */
   contextSize?: "low" | "medium" | "high";
+  /** Give up after this long instead of leaving the rep waiting. No retry. */
+  timeoutMs?: number;
 };
 
 export async function webResearchJson(
@@ -45,6 +47,7 @@ export async function webResearchJson(
   };
   const r = await openai().responses.create(
     body as unknown as Parameters<ReturnType<typeof openai>["responses"]["create"]>[0],
+    o.timeoutMs ? { timeout: o.timeoutMs, maxRetries: 0 } : undefined,
   );
   const text = (r as { output_text?: string }).output_text ?? "";
   return { raw: parseModelJson(text), model };
