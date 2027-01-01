@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button";
 import { ProspectScanClient } from "@/components/prospects/prospect-scan-client";
 import { requireUser } from "@/server/auth";
 
-export const metadata = { title: "Prospect from Screenshot" };
-// Vision extraction call needs headroom
-export const maxDuration = 60;
+export const metadata = { title: "Prospect from a Link or Screenshot" };
+// Web lookups from a pasted link can take 30s or more; vision extraction needs headroom too
+export const maxDuration = 120;
 
 export default async function ProspectScanPage() {
   await requireUser();
@@ -20,8 +20,8 @@ export default async function ProspectScanPage() {
       </Button>
       <PageHeader
         eyebrow="CRM"
-        title="Prospect from screenshot"
-        description="Screenshot their Instagram or Google profile — AI pulls the name, address, phone, links, and more."
+        title="Prospect from a link or screenshot"
+        description="Paste a link to the business, or screenshot their Instagram or Google profile. AI pulls the name, address, phone, links, and more."
       />
       <ProspectScanClient />
     </div>

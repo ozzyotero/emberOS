@@ -158,7 +158,7 @@ export default async function ProspectsPage({
         </Button>
         <Button variant="outline" size="sm" asChild>
           <Link href="/prospects/scan">
-            <Camera className="h-4 w-4" /> From screenshot
+            <Camera className="h-4 w-4" /> From link or screenshot
           </Link>
         </Button>
         <Button variant="gold" size="sm" asChild>
