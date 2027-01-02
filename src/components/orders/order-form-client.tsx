@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Check, Loader2, Minus, Plus } from "lucide-react";
+import { Check, FileCheck2, Loader2, Minus, Plus, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +21,9 @@ import {
   type PaymentKey,
 } from "@/lib/order-form";
 import { submitOrderRequest } from "@/server/actions/order-form-public";
+import { uploadRetailerDocument } from "@/server/actions/retailer-documents-public";
+import { compressImage } from "@/lib/compress-image";
+import { DOCUMENT_ACCEPT, DOCUMENT_KINDS, DOCUMENT_MAX_BYTES, type DocumentKind, type OnFile } from "@/lib/retailer-documents";
 
 export type OrderPrefill = {
   businessName: string;
@@ -38,11 +41,13 @@ export function OrderFormClient({
   code,
   prefill,
   phone,
+  onFile,
 }: {
   priceList: PriceList;
   code: string | null;
   prefill: OrderPrefill | null;
   phone: string;
+  onFile: OnFile;
 }) {
   const [pending, startTransition] = useTransition();
   const [done, setDone] = useState<{ total: number; lines: string[] } | null>(null);
@@ -63,6 +68,36 @@ export function OrderFormClient({
   const [payment, setPayment] = useState<PaymentKey | "">("");
   const [bestTime, setBestTime] = useState("");
   const [newsletter, setNewsletter] = useState(false);
+  const [docs, setDocs] = useState<OnFile>(onFile);
+  const [uploading, setUploading] = useState<DocumentKind | null>(null);
+
+  async function uploadDoc(kind: DocumentKind, picked: File | undefined) {
+    if (!picked) return;
+    setUploading(kind);
+    try {
+      // Phone photos are shrunk first; PDFs go as they are.
+      const file = picked.type.startsWith("image/") ? await compressImage(picked, 2000, 0.85) : picked;
+      if (file.size > DOCUMENT_MAX_BYTES) {
+        toast.error("That file is too big. Use a PDF or a photo under 6 MB.");
+        return;
+      }
+      const fd = new FormData();
+      fd.append("kind", kind);
+      fd.append("file", file);
+      if (code) fd.append("code", code);
+      const r = await uploadRetailerDocument(fd);
+      if (!r.ok) {
+        toast.error(r.error);
+        return;
+      }
+      setDocs((prev) => ({ ...prev, [kind]: r.uploadedAt }));
+      toast.success("Got it. It's on file.");
+    } catch {
+      toast.error("The upload didn't go through. Check your connection and try again.");
+    } finally {
+      setUploading(null);
+    }
+  }
 
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setF((prev) => ({ ...prev, [k]: e.target.value }));
@@ -276,6 +311,60 @@ export function OrderFormClient({
         </label>
       </Section>
 
+      <Section
+        title="5. Tobacco license and resale certificate"
+        note="We keep these on file for tax purposes. You only do this once: next time this section will already be done."
+      >
+        {DOCUMENT_KINDS.map((k) => {
+          const have = docs[k.key];
+          const busy = uploading === k.key;
+          return (
+            <div key={k.key} className="rounded-lg border border-white/10 p-3 space-y-2">
+              <div className="flex items-start gap-2">
+                {have ? (
+                  <FileCheck2 className="h-5 w-5 shrink-0 text-emerald-400 mt-0.5" />
+                ) : (
+                  <Upload className="h-5 w-5 shrink-0 text-muted-foreground mt-0.5" />
+                )}
+                <div className="min-w-0">
+                  <div className="text-sm text-ivory">{k.label}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {have
+                      ? `On file since ${new Date(have).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}. Nothing to do.`
+                      : k.hint}
+                  </div>
+                </div>
+              </div>
+              <label
+                className={cn(
+                  "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-4 text-sm",
+                  have ? "border-white/10 text-muted-foreground" : "border-ember-500/40 bg-ember-500/10 text-ember-200",
+                  (busy || uploading !== null) && "pointer-events-none opacity-60",
+                )}
+              >
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                {busy ? "Uploading" : have ? "Replace with a newer one" : "Upload a PDF or photo"}
+                <input
+                  type="file"
+                  accept={DOCUMENT_ACCEPT}
+                  className="sr-only"
+                  disabled={uploading !== null}
+                  aria-label={`Upload ${k.label.toLowerCase()}`}
+                  onChange={(e) => {
+                    void uploadDoc(k.key, e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+          );
+        })}
+        <p className="text-xs text-muted-foreground">
+          PDF, JPG or PNG, up to 6 MB each. Only the Heaven&apos;s Leaf team can see them. Don&apos;t have them handy? Send
+          your order now and add them later from this same link.
+        </p>
+      </Section>
+
       {/* Always in reach of the thumb. */}
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-ink-950/95 backdrop-blur px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
@@ -285,7 +374,7 @@ export function OrderFormClient({
               {money(total)}
             </div>
           </div>
-          <Button type="submit" variant="gold" className="h-12 px-6 text-base" disabled={pending}>
+          <Button type="submit" variant="gold" className="h-12 px-6 text-base" disabled={pending || uploading !== null}>
             {pending ? <Loader2 className="animate-spin" /> : <Check />}
             Send order
           </Button>

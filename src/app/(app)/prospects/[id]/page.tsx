@@ -42,6 +42,9 @@ import { PriceListEmailCard } from "@/components/outreach/price-list-email-card"
 import { greetingFor } from "@/lib/outreach/price-list";
 import { loadPriceList } from "@/server/price-list";
 import { OrderFormCard } from "@/components/orders/order-form-card";
+import { RetailerDocuments } from "@/components/orders/retailer-documents";
+import { staffDocuments } from "@/server/retailer-documents";
+import { isAdmin } from "@/server/auth";
 
 export const metadata = { title: "Prospect" };
 export const dynamic = "force-dynamic";
@@ -60,7 +63,7 @@ export default async function ProspectDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireUser();
+  const user = await requireUser();
   const { id } = await params;
 
   const p = await prisma.prospect.findUnique({
@@ -75,7 +78,11 @@ export default async function ProspectDetailPage({
     },
   });
   if (!p) notFound();
-  const [samples, priceList] = await Promise.all([loadProspectSamples(p.id), loadPriceList()]);
+  const [samples, priceList, documents] = await Promise.all([
+    loadProspectSamples(p.id),
+    loadPriceList(),
+    staffDocuments(p.id, null),
+  ]);
 
   const briefing = (p.aiBriefing ?? null) as ProspectBriefing | null;
   const icpAnswers = cleanIcpAnswers(p.icpAnswers);
@@ -328,6 +335,15 @@ export default async function ProspectDetailPage({
               {p.description && (
                 <p className="text-xs text-ivory/80 pt-1 whitespace-pre-wrap">{p.description}</p>
               )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">License and resale certificate</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <RetailerDocuments docs={documents} canRemove={isAdmin(user)} />
             </CardContent>
           </Card>
 

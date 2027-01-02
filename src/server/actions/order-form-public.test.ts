@@ -5,6 +5,7 @@ vi.mock("next/headers", () => ({ headers: async () => new Map([["x-forwarded-for
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => ({ checkRate: vi.fn(async () => ({ success: true })) }));
 vi.mock("@/server/notifications/push", () => ({ sendPushToUser: vi.fn(async () => ({ sent: 0, removed: 0 })) }));
+vi.mock("@/server/retailer-documents", () => ({ ensureDeviceHash: async () => "devhash" }));
 vi.mock("@/server/price-list", async () => {
   const { DEFAULT_PRICE_LIST } = await import("@/lib/outreach/price-list");
   return { loadPriceList: async () => DEFAULT_PRICE_LIST };
@@ -15,6 +16,7 @@ const db = vi.hoisted(() => ({
   newsletterSubscriber: { upsert: vi.fn() },
   prospectActivity: { create: vi.fn() },
   user: { findMany: vi.fn() },
+  retailerDocument: { updateMany: vi.fn() },
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 
@@ -50,6 +52,7 @@ beforeEach(() => {
   db.newsletterSubscriber.upsert.mockResolvedValue({});
   db.prospectActivity.create.mockResolvedValue({});
   db.user.findMany.mockResolvedValue([{ id: "u1" }]);
+  db.retailerDocument.updateMany.mockResolvedValue({ count: 0 });
 });
 
 describe("submitOrderRequest", () => {
@@ -59,6 +62,12 @@ describe("submitOrderRequest", () => {
     const saved = db.orderRequest.create.mock.calls[0][0].data;
     expect(saved).toMatchObject({ prospectId: "p1", total: 170, newsletter: true, paymentMethod: "check", state: "FL" });
     expect(saved.items).toHaveLength(2);
+    expect(saved.deviceHash).toBe("devhash");
+    // Documents this browser uploaded earlier are moved onto the account.
+    expect(db.retailerDocument.updateMany.mock.calls[0][0]).toEqual({
+      where: { deviceHash: "devhash", prospectId: null },
+      data: { prospectId: "p1" },
+    });
     expect(db.newsletterSubscriber.upsert.mock.calls[0][0].where).toEqual({ email: "maria@example.com" });
     expect(db.prospectActivity.create.mock.calls[0][0].data.summary).toBe("Order request from the order form: $170.00");
     expect(checkRate).toHaveBeenCalledWith("order-form", "203.0.113.9", 8, "1 h");
@@ -71,6 +80,7 @@ describe("submitOrderRequest", () => {
     expect(db.orderRequest.create.mock.calls[0][0].data.prospectId).toBeNull();
     expect(db.newsletterSubscriber.upsert).not.toHaveBeenCalled();
     expect(db.prospectActivity.create).not.toHaveBeenCalled();
+    expect(db.retailerDocument.updateMany).not.toHaveBeenCalled();
   });
 
   it("saves nothing for a bot, a bad form, an empty order or cash", async () => {

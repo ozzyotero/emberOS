@@ -1752,11 +1752,34 @@ model OrderRequest {
 
   handledAt     DateTime?
   handledById   String?
+  // Hash of the browser's order-form cookie. Finds documents uploaded from
+  // the same device when the order didn't come through a prospect's link.
+  deviceHash    String?
   createdAt     DateTime  @default(now())
 
   @@index([createdAt])
   @@index([prospectId])
   @@index([handledAt])
+}
+
+// Tobacco license and resale certificate, uploaded once on the order form.
+// Files live in a PRIVATE storage bucket; staff open them through short-lived
+// links. A document is "on file" for a prospect (by prospectId) or for a
+// browser (by deviceHash), so the form doesn't ask again.
+model RetailerDocument {
+  id          String   @id @default(cuid())
+  kind        String   // "tobacco-license" | "resale-certificate"
+  prospectId  String?
+  deviceHash  String?
+  storagePath String
+  fileName    String
+  contentType String
+  byteSize    Int
+  createdAt   DateTime @default(now())
+
+  @@index([prospectId, kind])
+  @@index([deviceHash, kind])
+  @@index([createdAt])
 }
 
 // People who ticked "monthly newsletter". One row per email address.
