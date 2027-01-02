@@ -3,6 +3,7 @@ import { BRAND } from "@/lib/outreach/brand";
 import { isOrderCode, stateCode } from "@/lib/order-form";
 import { loadPriceList } from "@/server/price-list";
 import { OrderFormClient, type OrderPrefill } from "@/components/orders/order-form-client";
+import { documentsOnFile, readDeviceHash } from "@/server/retailer-documents";
 
 /**
  * The public order page. No sign-in. With a prospect's code, the business
@@ -12,15 +13,17 @@ export async function OrderFormPage({ code }: { code: string | null }) {
   const priceList = await loadPriceList();
   let prefill: OrderPrefill | null = null;
   let validCode: string | null = null;
+  let prospectId: string | null = null;
 
   if (code && isOrderCode(code)) {
     try {
       const link = await prisma.orderFormLink.findUnique({
         where: { code },
-        select: { prospect: { select: { businessName: true, street: true, city: true, state: true, zipCode: true } } },
+        select: { prospectId: true, prospect: { select: { businessName: true, street: true, city: true, state: true, zipCode: true } } },
       });
       if (link) {
         validCode = code;
+        prospectId = link.prospectId;
         const p = link.prospect;
         prefill = {
           businessName: p.businessName,
@@ -35,6 +38,9 @@ export async function OrderFormPage({ code }: { code: string | null }) {
     }
   }
 
+  // Only "on file since" dates reach the page, never the documents themselves.
+  const onFile = await documentsOnFile(prospectId, await readDeviceHash().catch(() => null));
+
   return (
     <main className="min-h-screen px-4 py-6">
       <div className="mx-auto max-w-xl space-y-5">
@@ -45,7 +51,7 @@ export async function OrderFormPage({ code }: { code: string | null }) {
             The {BRAND.line.name} collection, {BRAND.line.size}. Takes about a minute.
           </p>
         </header>
-        <OrderFormClient priceList={priceList} code={validCode} prefill={prefill} phone={BRAND.sender.phone} />
+        <OrderFormClient priceList={priceList} code={validCode} prefill={prefill} phone={BRAND.sender.phone} onFile={onFile} />
         <footer className="text-center text-[11px] text-muted-foreground space-y-1 pb-28">
           <p>{priceList.shippingNote}</p>
           <p>{BRAND.postalAddress.join(" · ")}</p>

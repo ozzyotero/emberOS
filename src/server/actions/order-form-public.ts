@@ -16,6 +16,7 @@ import {
 } from "@/lib/order-form";
 import { loadPriceList } from "@/server/price-list";
 import { sendPushToUser } from "@/server/notifications/push";
+import { ensureDeviceHash } from "@/server/retailer-documents";
 
 /**
  * PUBLIC: called from /order by people who are not signed in. It only ever
@@ -67,6 +68,8 @@ export async function submitOrderRequest(
         ? await prisma.orderFormLink.findUnique({ where: { code: d.code }, select: { prospectId: true } })
         : null;
     const prospectId = link?.prospectId ?? null;
+    // Remembers this browser, so documents uploaded from it count as on file next time.
+    const deviceHash = await ensureDeviceHash().catch(() => null);
 
     const order = await prisma.orderRequest.create({
       data: {
@@ -86,8 +89,16 @@ export async function submitOrderRequest(
         items: lines,
         total,
         newsletter: d.newsletter && Boolean(d.email),
+        deviceHash,
       },
     });
+
+    // Documents this browser uploaded before it used the account's own link now belong to the account.
+    if (prospectId && deviceHash) {
+      await prisma.retailerDocument
+        .updateMany({ where: { deviceHash, prospectId: null }, data: { prospectId } })
+        .catch(() => undefined);
+    }
 
     if (d.newsletter && d.email) {
       await prisma.newsletterSubscriber.upsert({

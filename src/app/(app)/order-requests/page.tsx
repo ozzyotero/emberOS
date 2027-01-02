@@ -14,6 +14,8 @@ import {
   UnsubscribeButton,
   type SubscriberRow,
 } from "@/components/orders/order-requests-client";
+import { RetailerDocuments, type DocumentRow } from "@/components/orders/retailer-documents";
+import { staffDocuments } from "@/server/retailer-documents";
 
 export const metadata = { title: "Order requests" };
 export const dynamic = "force-dynamic";
@@ -49,6 +51,12 @@ export default async function OrderRequestsPage() {
     ready = false;
   }
   const open = orders.filter((o) => !o.handledAt);
+  // Documents for the orders still waiting; handled ones are on the prospect page.
+  const docsByOrder = new Map<string, DocumentRow[]>(
+    await Promise.all(
+      open.slice(0, 40).map(async (o) => [o.id, await staffDocuments(o.prospectId, o.deviceHash)] as [string, DocumentRow[]]),
+    ),
+  );
 
   return (
     <div className="space-y-6">
@@ -145,6 +153,9 @@ export default async function OrderRequestsPage() {
                         </div>
                         {o.notes && <div className="whitespace-pre-wrap border-l-2 border-ember-500/30 pl-3 mt-1">{o.notes}</div>}
                       </div>
+                      {docsByOrder.has(o.id) && (
+                        <RetailerDocuments docs={docsByOrder.get(o.id) ?? []} canRemove={isAdmin(user)} />
+                      )}
                       <HandledButton id={o.id} handled={Boolean(o.handledAt)} />
                     </li>
                   );
